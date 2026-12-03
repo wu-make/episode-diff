@@ -60,7 +60,7 @@ test("an ordinary folder selection finds LeRobot tasks and exports source rows i
   );
   expect(uploads).toEqual([]);
 });
-async function decodesFixture(page, extension) {
+async function fixtureContrast(page, extension) {
   const bytes = await readFile(
     join(
       dataset,
@@ -75,12 +75,14 @@ async function decodesFixture(page, extension) {
       const video = document.createElement("video");
       video.muted = true;
       video.preload = "auto";
+      video.style.cssText =
+        "position:fixed;top:0;left:0;width:4px;height:4px;pointer-events:none";
       document.body.append(video);
       const url = URL.createObjectURL(
         new Blob([new Uint8Array(bytes)], { type: "video/" + extension }),
       );
       try {
-        return await new Promise((resolve) => {
+        const decoded = await new Promise((resolve) => {
           const timer = setTimeout(() => resolve(false), 5000);
           video.onloadeddata = () => {
             clearTimeout(timer);
@@ -93,6 +95,43 @@ async function decodesFixture(page, extension) {
           video.src = url;
           video.load();
         });
+        if (!decoded) return null;
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        // Sample well inside the fixture's two solid segments. YUV-to-RGB
+        // rounding varies by decoder, even for compressed black and white.
+        async function swatch(time, light) {
+          video.currentTime = time;
+          const deadline = performance.now() + 5000;
+          while (performance.now() < deadline) {
+            if (!video.seeking && video.readyState >= 2) {
+              ctx.fillStyle = "#ff00ff";
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(video, 0, 0);
+              const data = ctx.getImageData(
+                0,
+                0,
+                canvas.width,
+                canvas.height,
+              ).data;
+              const rgb = data.subarray(0, 3);
+              if (rgb.every((v) => (light ? v >= 245 : v <= 10))) return data;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 30));
+          }
+          throw new Error(
+            "Could not read the fixture swatch at " + time + " s",
+          );
+        }
+        const dark = await swatch(1.5, false),
+          light = await swatch(2.5, true);
+        let difference = 0;
+        for (let i = 0; i < dark.length; i += 4)
+          for (let c = 0; c < 3; c++)
+            difference += Math.abs(light[i + c] - dark[i + c]);
+        return (difference * 100) / (canvas.width * canvas.height * 3 * 255);
       } finally {
         video.removeAttribute("src");
         video.load();
@@ -115,9 +154,9 @@ test("camera selection respects episode boundaries and reports unavailable decod
 }, testInfo) => {
   await page.goto("./en/?import=lerobot");
   let folder = dataset;
-  const mp4 = await decodesFixture(page, "mp4");
-  const webm = !mp4 && (await decodesFixture(page, "webm"));
-  if (webm) {
+  const mp4 = await fixtureContrast(page, "mp4");
+  const contrast = mp4 ?? (await fixtureContrast(page, "webm"));
+  if (mp4 === null && contrast !== null) {
     folder = testInfo.outputPath("lerobot-v3");
     await cp(dataset, folder, { recursive: true });
     const info = join(folder, "meta", "info.json");
@@ -131,7 +170,7 @@ test("camera selection respects episode boundaries and reports unavailable decod
   await page.locator("#lr-field").selectOption("");
   await page.locator("#lr-camera").selectOption("observation.images.top");
   await readSelection(page);
-  if (!mp4 && !webm) {
+  if (contrast === null) {
     await expect(page.locator("#lr-dialog-error")).toContainText(
       /decode|video|frame/i,
     );
@@ -144,9 +183,12 @@ test("camera selection respects episode boundaries and reports unavailable decod
   }
   await expect(page.locator("#lr-dialog-error")).toHaveText("");
   await expect(page.locator("#lr-dialog")).toBeHidden();
-  await expect(page.locator("#metric-mean")).toContainText("100.00", {
-    timeout: 25000,
-  });
+  await expect(page.locator("#metric-mean")).toHaveText(
+    contrast.toFixed(2) + "%",
+    {
+      timeout: 25000,
+    },
+  );
   await expect(page.locator("#metric-coverage")).toHaveText("1.00s");
   const csv = await exported(page, "csv");
   expect(csv).toContain("shard_video_a_s,shard_video_b_s");
@@ -156,7 +198,7 @@ test("camera selection respects episode boundaries and reports unavailable decod
     .slice(1)
     .map((row) => row.split(",").map(Number));
   for (const r of rows) {
-    expect(r[3]).toBeCloseTo(100, 2);
+    expect(r[3]).toBeCloseTo(contrast, 8);
     expect(r.slice(8, 10)).toEqual([1, 2]);
     expect(r[10]).toBeGreaterThanOrEqual(1);
     expect(r[10]).toBeLessThan(2);
