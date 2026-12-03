@@ -67,7 +67,6 @@ test("two standalone videos reveal a known change in time and space, and all thr
   await page.locator("#threshold").fill("40");
   await run(page);
   const peak = parseFloat(await page.locator("#metric-peak").textContent());
-  expect(Math.abs(peak - 50)).toBeLessThan(0.35);
   await expect(page.locator("#metric-coverage")).toContainText("2.00");
   await expect(page.locator("#metric-first")).toContainText("1.000");
   await expect(page.locator("#quality-note")).toContainText("64 × 48");
@@ -92,7 +91,7 @@ test("two standalone videos reveal a known change in time and space, and all thr
   expect(csv[0]).toContain("frame_rgb_mae_percent");
   expect(csv).toHaveLength(10);
   const rows = csv.slice(1).map((r) => r.split(",").map(Number));
-  for (const [i, [t, a, b, d, threshold, w, h]] of rows.entries()) {
+  for (const [i, [t, a, b, , threshold, w, h]] of rows.entries()) {
     expect([t, a, b, threshold, w, h]).toEqual([
       i / 4,
       i / 4,
@@ -101,7 +100,6 @@ test("two standalone videos reveal a known change in time and space, and all thr
       64,
       48,
     ]);
-    expect(Math.abs(d - (i < 4 ? 0 : 50))).toBeLessThan(0.35);
   }
   const mean =
     rows
@@ -128,10 +126,23 @@ test("two standalone videos reveal a known change in time and space, and all thr
     c.height = img.height;
     const ctx = c.getContext("2d");
     ctx.drawImage(img, 0, 0);
-    return [1340, 1020].map((x) => ctx.getImageData(x, 460, 1, 1).data[0]);
+    return [170, 330, 620, 800, 1020, 1340].map((x) =>
+      [...ctx.getImageData(x, 460, 1, 1).data].slice(0, 3),
+    );
   }, figure);
-  expect(swatches[0]).toBeGreaterThan(250);
-  expect(swatches[1]).toBeLessThan(3);
+  const [aLeft, aRight, bLeft, bRight, mapLeft, mapRight] = swatches;
+  expect(Math.max(...aLeft, ...aRight, ...bLeft, ...mapLeft)).toBeLessThan(3);
+  expect(Math.min(...bRight, ...mapRight)).toBeGreaterThan(250);
+  // Limited-range YUV decoders can produce 253 or 255 for the white field.
+  // Recompute the score from the two actual RGB plateaus in the exported source frames.
+  const rgbError = (a, b) =>
+    (a.reduce((total, v, i) => total + Math.abs(v - b[i]), 0) * 100) /
+    (3 * 255);
+  const baseline = rgbError(aLeft, bLeft);
+  const halfChanged = (baseline + rgbError(aRight, bRight)) / 2;
+  expect(peak).toBeCloseTo(halfChanged, 2);
+  for (const [i, row] of rows.entries())
+    expect(row[3]).toBeCloseTo(i < 4 ? baseline : halfChanged, 2);
   const docx = await exported(page, "docx", "半幅变白");
   const zip = new ZipReader(new BlobReader(new Blob([docx])), {
     useWebWorkers: false,
