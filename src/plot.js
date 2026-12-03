@@ -9,7 +9,7 @@ export const edges = (width, height) => ({
 export const mapX = (r, t, box) =>
   box.left + ((t - r.start) / (r.end - r.start)) * (box.right - box.left);
 function niceStep(target) {
-  const base = 10 ** Math.floor(Math.log10(target || 1));
+  const base = Math.max(Number.MIN_VALUE, 10 ** Math.floor(Math.log10(target)));
   return ([1, 2, 2.5, 5, 10].find((n) => n * base >= target) || 10) * base;
 }
 export function drawPlot(canvas, r, width, height, scale = 1) {
@@ -21,21 +21,20 @@ export function drawPlot(canvas, r, width, height, scale = 1) {
   ctx.scale(scale, scale);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
-  const top = r.values[r.peak],
-    range = Math.max(
-      top * 1.08,
-      r.limit <= Math.max(top * 1.65, 0.01) ? r.limit * 1.08 : 0,
-      0.001,
-    );
-  const step = niceStep(range / 3),
-    yMax = Math.ceil(range / step) * step;
+  const top = r.values[r.peak];
+  const high = !top || r.limit <= top * 1.65 ? Math.max(r.limit, top) : top;
+  const range = Math.min(Number.MAX_VALUE, high * 1.08);
+  const step = niceStep(range / 3 || range);
+  const yMax = Math.min(Number.MAX_VALUE, Math.ceil(range / step) * step);
   const y = (v) => box.bottom - (v / yMax) * (box.bottom - box.top),
     x = (t) => mapX(r, t, box);
   ctx.font = '12px "Segoe UI",sans-serif';
   ctx.textAlign = "right";
   ctx.fillStyle = "#54645b";
   ctx.lineWidth = 1;
-  for (let v = 0; v < yMax + step * 0.1; v += step) {
+  for (let i = 0; i <= Math.round(yMax / step); i++) {
+    const v = i * step;
+    if (v > yMax) break;
     ctx.strokeStyle = "#dfe6e1";
     ctx.beginPath();
     ctx.moveTo(box.left, y(v));
@@ -45,11 +44,19 @@ export function drawPlot(canvas, r, width, height, scale = 1) {
   }
   const n = width < 450 ? 3 : 6,
     containsAnchor = r.start < 0 && r.end > 0;
+  const timeDigits = Math.max(
+    2,
+    Math.min(9, Math.ceil(-Math.log10((r.end - r.start) / n))),
+  );
   for (let i = 0; i <= n; i++) {
     const value = r.start + ((r.end - r.start) * i) / n;
     if (containsAnchor && Math.abs(x(value) - x(0)) < 42) continue;
     ctx.textAlign = i === 0 ? "left" : i === n ? "right" : "center";
-    ctx.fillText(Number(value.toFixed(2)) + " s", x(value), height - 7);
+    ctx.fillText(
+      Number(value.toFixed(timeDigits)) + " s",
+      x(value),
+      height - 7,
+    );
   }
   if (containsAnchor) {
     ctx.fillStyle = "#315d4c";

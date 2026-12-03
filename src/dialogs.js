@@ -39,6 +39,7 @@ export function createImporter({ apply, discard, load, openLeRobot }) {
   let files = [],
     side = "a",
     headers = [],
+    mappingFile = null,
     readingHeaders = false,
     version = 0,
     operation = 0,
@@ -163,10 +164,7 @@ export function createImporter({ apply, discard, load, openLeRobot }) {
     return m;
   }
   async function list() {
-    const turn = ++version;
     error.textContent = "";
-    headers = [];
-    renderMapping();
     $("files").replaceChildren(
       ...files.map((file, i) => {
         const row = document.createElement("li");
@@ -189,11 +187,20 @@ export function createImporter({ apply, discard, load, openLeRobot }) {
       }),
     );
     const csv = files.filter((f) => /\.(csv|tsv)$/i.test(f.name));
-    readingHeaders = csv.length === 1;
+    const selected = csv.length === 1 ? csv[0] : null;
+    if (selected === mappingFile) {
+      buttons();
+      return;
+    }
+    const turn = ++version;
+    mappingFile = selected;
+    headers = [];
+    renderMapping();
+    readingHeaders = !!selected;
     buttons();
-    if (csv.length === 1) {
+    if (selected) {
       try {
-        const head = await csv[0].slice(0, 65536).text();
+        const head = await selected.slice(0, 65536).text();
         if (turn !== version) return;
         headers = csvHeaders(head);
         renderMapping();
@@ -280,7 +287,10 @@ export function createImporter({ apply, discard, load, openLeRobot }) {
     operation++;
     busy = false;
     files = [];
+    mappingFile = null;
+    readingHeaders = false;
     headers = [];
+    renderMapping();
     version++;
     buttons();
   });

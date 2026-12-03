@@ -29,6 +29,7 @@ export function createLeRobotImporter({ load, apply, discard }) {
     for (const id of ids) $(id).disabled = busy;
     $("lr-use").disabled =
       busy ||
+      !dataset ||
       !$("lr-b").value ||
       (!$("lr-camera").value && !$("lr-field").value);
     $("lr-status").textContent = busy
@@ -115,6 +116,10 @@ export function createLeRobotImporter({ load, apply, discard }) {
     }));
     if (!entries.length) return;
     const turn = ++revision;
+    if (dataset) release(dataset.id);
+    dataset = null;
+    hint = "";
+    $("lr-fields").hidden = true;
     error.textContent = "";
     busy = true;
     status();
@@ -124,7 +129,6 @@ export function createLeRobotImporter({ load, apply, discard }) {
         release(next.id);
         return;
       }
-      if (dataset) release(dataset.id);
       dataset = next;
       const counts = new Map();
       for (const ep of next.episodes)

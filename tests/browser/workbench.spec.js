@@ -126,6 +126,17 @@ test("custom CSV mapping, original events, invalid replacement and local-only re
   for (const axis of ["X", "Y", "Z"])
     await page.locator("#map-right" + axis).selectOption(axis);
   await page.locator("#map-rightUnit").selectOption("mm");
+  // A second file picker (or removing its attachment) must not reset the lab's units.
+  await page.locator("#file-input").setInputFiles({
+    name: "camera.webm",
+    mimeType: "video/webm",
+    buffer: Buffer.from("optional attachment"),
+  });
+  await expect(page.locator("#use-run")).toBeEnabled();
+  await expect(page.locator("#map-time")).toHaveValue("clock");
+  await expect(page.locator("#map-rightUnit")).toHaveValue("mm");
+  await page.getByRole("button", { name: "移除 camera.webm" }).click();
+  await expect(page.locator("#map-timeUnit")).toHaveValue("ms");
   await page.locator("#run-name").fill("Bench A");
   await page.locator("#use-run").click();
   await expect(page.locator("#name-a")).toHaveText("Bench A");

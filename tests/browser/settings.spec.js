@@ -161,6 +161,75 @@ test("directory exports preserve prior files, reuse the destination and recover 
   expect((await downloaded).suggestedFilename()).toMatch(/\.csv$/);
 });
 
+test("two tabs saving simultaneously keep both reports and an existing entry", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "This path uses directory picker file handles.",
+  );
+  await context.addInitScript(() => {
+    window.showDirectoryPicker = async () =>
+      (await navigator.storage.getDirectory()).getDirectoryHandle(
+        "shared-reports",
+        { create: true },
+      );
+  });
+  const other = await context.newPage();
+  const tabs = [page, other];
+  await Promise.all(
+    tabs.map(async (tab, i) => {
+      await enter(tab);
+      await tab.locator("#open-export").click();
+      await tab.locator("#pick-destination").click();
+      await expect(tab.locator("#destination-name")).toHaveText(
+        "shared-reports",
+      );
+      await tab.locator("#notes").fill("Concurrent lab note " + (i + 1));
+    }),
+  );
+  await page.evaluate(async () => {
+    const folder = await window.showDirectoryPicker();
+    const d = new Date();
+    const date = [
+      d.getFullYear(),
+      ...[d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")),
+    ].join("-");
+    await folder.getDirectoryHandle("roborun-diff-rightTip-" + date + ".html", {
+      create: true,
+    });
+  });
+  await Promise.all(tabs.map((tab) => tab.locator("#save").click()));
+  for (const tab of tabs)
+    await expect(tab.locator("#last-report")).toContainText("已保存到");
+  const written = await page.evaluate(async () => {
+    const folder = await window.showDirectoryPicker(),
+      reports = [];
+    for await (const entry of folder.values()) {
+      const content =
+        entry.kind === "file" ? await (await entry.getFile()).text() : "";
+      reports.push([
+        entry.name,
+        entry.kind,
+        content.match(/Concurrent lab note [12]/)?.[0] || "",
+      ]);
+    }
+    return reports;
+  });
+  expect(written).toHaveLength(3);
+  expect(written.filter(([, kind]) => kind === "directory")).toHaveLength(1);
+  const reports = written.filter(([, kind]) => kind === "file");
+  expect(
+    reports.map(([name]) => name.replace(/^.* (?=\()/, "")).sort(),
+  ).toEqual(["(2).html", "(3).html"]);
+  expect(reports.map(([, , note]) => note).sort()).toEqual([
+    "Concurrent lab note 1",
+    "Concurrent lab note 2",
+  ]);
+});
+
 test("browser download stays available without the directory picker", async ({
   page,
 }) => {

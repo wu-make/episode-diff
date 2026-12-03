@@ -63,7 +63,7 @@ The workbench compares the overlapping interval on the union of sample times, in
 
 Open **Tool-tip path overlay** to see both paths in the XY, XZ or YZ plane. Clicking a path point seeks both runs. The overlay opens automatically for a pair of trajectory-only runs. Leave it open to include the selected projection in a Word or HTML report.
 
-**Export report** downloads an editable Word document, a standalone HTML report with an embedded plot, or a CSV of sampled differences. Video reports include the peak frames and their difference map. Video CSV records both clip times, the RGB score, threshold, grid size and requested sampling rate. Telemetry CSV includes source timestamps and validity flags. The HTML file opens offline and prints to PDF from a browser.
+**Export report** downloads an editable Word document, a standalone HTML report with an embedded plot, or a CSV of sampled differences. Video reports include the peak frames and their difference map. Video CSV records both clip times, the RGB score, threshold, grid size and requested sampling rate. Telemetry CSV includes source timestamps, validity flags and the chosen threshold with its unit in the column name, such as `threshold_mm`. The HTML file opens offline and prints to PDF from a browser.
 
 For repeated exports, use **Choose folder** under **Save location**, then **Save to folder**. The tab reuses the chosen destination and adds `(2)`, `(3)` and so on to duplicate names. Browsers that offer **Browser download** alone can still prompt for a destination through their download settings. You can also use **Save link as** on the link that appears after export.
 

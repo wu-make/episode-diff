@@ -1,5 +1,6 @@
 import { importFiles } from "./import.js";
 import { compare } from "./analysis.js";
+import { fail } from "./telemetry.js";
 const runs = new Map();
 const datasets = new Map();
 self.onmessage = async ({ data: { id, type, payload } }) => {
@@ -14,6 +15,11 @@ self.onmessage = async ({ data: { id, type, payload } }) => {
     } else if (type === "dataset-close") {
       datasets.delete(payload.id);
     } else if (type === "import" || type === "dataset-read") {
+      if (type === "dataset-read" && !datasets.has(payload.dataset))
+        fail(
+          "请重新选择本地数据集文件夹。",
+          "Choose the local dataset folder again.",
+        );
       const { run, info, blob } =
         type === "import"
           ? await importFiles(payload.files, payload.options)
@@ -34,6 +40,11 @@ self.onmessage = async ({ data: { id, type, payload } }) => {
         origin: run?.origin ?? 0,
       };
     } else if (type === "compare") {
+      if (!runs.has(payload.a) || !runs.has(payload.b))
+        fail(
+          "请重新导入录制 A 和 B 后再分析。",
+          "Reimport runs A and B before comparing them.",
+        );
       output = compare(
         runs.get(payload.a),
         runs.get(payload.b),

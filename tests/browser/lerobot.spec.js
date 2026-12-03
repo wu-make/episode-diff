@@ -6,6 +6,32 @@ import { fileURLToPath } from "node:url";
 const dataset = fileURLToPath(
   new URL("../fixtures/lerobot-v3/", import.meta.url),
 );
+test("a failed replacement folder cannot compare episodes from the preceding folder", async ({
+  page,
+}) => {
+  await page.goto("./en/?import=lerobot");
+  await page.locator("#lr-folder").setInputFiles(dataset);
+  await page.locator("#lr-camera").selectOption("");
+  await page.locator("#lr-use").click();
+  await expect(page.locator("#metric-mean")).toHaveText("10.00native units");
+  await page.locator("#open-import").click();
+  await page.locator("#open-lerobot").click();
+  const wrong = fileURLToPath(
+    new URL("../../public/examples/rosma/", import.meta.url),
+  );
+  await page.locator("#lr-folder").setInputFiles(wrong);
+  await expect(page.locator("#lr-dialog-error")).toContainText(
+    "meta/info.json",
+  );
+  await expect(page.locator("#lr-use")).toBeDisabled();
+  await expect(page.locator("#lr-fields")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#metric-mean")).toHaveText("10.00native units");
+  await page.locator("#open-import").click();
+  await page.locator("#open-lerobot").click();
+  await page.locator("#lr-folder").setInputFiles(dataset);
+  await expect(page.locator("#lr-use")).toBeEnabled();
+});
 async function exported(page, format) {
   await page.locator("#open-export").click();
   await page.locator('input[value="' + format + '"]').check();

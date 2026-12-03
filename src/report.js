@@ -6,6 +6,9 @@ import Papa from "papaparse";
 function fields(r, a, b, anchor) {
   const unit = unitName(r.unit),
     val = (n) => (Number.isFinite(n) ? f(n) + " " + unit : "—");
+  const roundedLimit = f(r.limit);
+  const threshold =
+    Number(roundedLimit) === r.limit ? roundedLimit : String(r.limit);
   const marker = (i) =>
     i < 0
       ? t("未达到", "Not reached")
@@ -77,7 +80,7 @@ function fields(r, a, b, anchor) {
     ],
     [
       t("首次达到阈值", "First sample at threshold"),
-      val(r.limit) + "  /  " + marker(r.first),
+      threshold + " " + unit + "  /  " + marker(r.first),
     ],
     [
       t("有效对比时长", "Valid comparison time"),
@@ -249,6 +252,7 @@ function csv(r, a, b) {
       type: "text/csv;charset=utf-8",
     });
   }
+  const unit = r.unit === "°" ? "deg" : r.unit;
   const feature = r.signal
     ? '"' +
       (r.signal.feature + "[" + r.signal.index + "]_diff_native").replaceAll(
@@ -256,13 +260,15 @@ function csv(r, a, b) {
         '""',
       ) +
       '"'
-    : r.key + "_diff_" + { mm: "mm", pp: "pp", "°": "deg" }[r.unit];
+    : r.key + "_diff_" + unit;
   const lines = [
     "aligned_s,run_a_s,run_b_s,source_a_s,source_b_s," +
       feature +
       ",valid,connected_to_previous" +
       (episodePair ? ",episode_a,episode_b" : "") +
-      provenanceHeader,
+      provenanceHeader +
+      ",threshold_" +
+      unit,
   ];
   for (let i = 0; i < r.times.length; i++) {
     const at = r.times[i],
@@ -280,7 +286,10 @@ function csv(r, a, b) {
         valid ? 1 : 0,
         r.connected[i],
         ...ids,
-      ].join(",") + provenance,
+      ].join(",") +
+        provenance +
+        "," +
+        r.limit,
     );
   }
   return new Blob(["\uFEFF", lines.join("\r\n"), "\r\n"], {

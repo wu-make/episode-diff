@@ -339,7 +339,7 @@ document.addEventListener("keydown", (e) => {
     e.ctrlKey ||
     e.metaKey ||
     e.altKey ||
-    e.target.closest("input,select,textarea,button,a,[contenteditable]")
+    e.target.closest("input,select,textarea,button,a,summary,[contenteditable]")
   )
     return;
   if (e.code === "Space") {
@@ -578,6 +578,19 @@ function tracker(auto, showPoster) {
 }
 function changed(resetTime = false, showPoster = false) {
   pause();
+  for (const side of sides) {
+    if (runs[side]) continue;
+    videos[side].removeAttribute("poster");
+    $("name-" + side).textContent = t("尚未导入录制", "No recording");
+    $("source-" + side).textContent = "";
+    $("time-" + side).textContent = "—";
+    const note = $("media-note-" + side);
+    note.textContent = t(
+      "可用上方的替换按钮导入录制。",
+      "Use the replace button above to import a recording.",
+    );
+    note.hidden = false;
+  }
   frameJob?.abort();
   frameJob = null;
   $("cancel-frames").hidden = true;

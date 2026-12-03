@@ -43,8 +43,13 @@ export const unitName = (unit) =>
     : unit === "pp"
       ? t("百分点", "pp")
       : unit;
-export const f = (n, digits = 2) =>
-  Number.isFinite(n) ? n.toFixed(digits) : "—";
+export function f(n, digits = 2) {
+  if (!Number.isFinite(n)) return "—";
+  const rounded = n.toFixed(digits);
+  return n !== 0 && Number(rounded) === 0
+    ? String(Number(n.toPrecision(3)))
+    : rounded;
+}
 export const seconds = (n) => f(n, 3) + " s";
 export function timecode(seconds) {
   const total = Math.round(Math.abs(seconds) * 1000);
