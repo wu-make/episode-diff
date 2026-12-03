@@ -1,5 +1,16 @@
-import { $, t, message, esc, option, icon, rootPath } from "./ui.js";
+import {
+  $,
+  t,
+  message,
+  esc,
+  option,
+  icon,
+  rootPath,
+  savedIn,
+  download,
+} from "./ui.js";
 import { autoMap, csvHeaders, validateMapping } from "./telemetry.js";
+import { saveInDirectory } from "./save.js";
 
 function createDialog(id, title, body, actions) {
   const dialog = document.createElement("dialog");
@@ -275,7 +286,7 @@ export function createImporter({ apply, discard, load }) {
     dialog.showModal();
   };
 }
-export function createExporter(save) {
+export function createExporter(build) {
   const choices = [
     [
       "html",
@@ -302,36 +313,118 @@ export function createExporter(save) {
   const dialog = createDialog(
     "export-dialog",
     t("导出差异分析", "Export comparison"),
-    `<div class="format-options">${choices.map(([key, name, detail], i) => '<label class="format-option"><input type="radio" name="format" value="' + key + '" ' + (i ? "" : "checked") + "><span>" + name + " <small>" + detail + "</small></span></label>").join("")}</div><div id="notes-wrap"><label class="field-label" for="notes">${t("实验备注（可选）", "Observations (optional)")}</label><textarea id="notes" rows="3" maxlength="2400" placeholder="${t("这次对比中值得记录的地方…", "What stood out in this comparison?")}"></textarea></div>`,
-    `<button class="button primary" id="save">${icon("download")}${t("下载文件", "Download file")}</button>`,
+    `<div class="format-options">${choices.map(([key, name, detail], i) => '<label class="format-option"><input type="radio" name="format" value="' + key + '" ' + (i ? "" : "checked") + "><span>" + name + " <small>" + detail + "</small></span></label>").join("")}</div><div id="notes-wrap"><label class="field-label" for="notes">${t("实验备注（可选）", "Observations (optional)")}</label><textarea id="notes" rows="3" maxlength="2400" placeholder="${t("例如，右夹爪在交接后向外绕了一圈。", "For example, the right gripper swung out after the handoff.")}"></textarea></div>
+    <section class="destination" aria-labelledby="destination-title"><h3 id="destination-title">${t("保存位置", "Save location")}</h3><div class="destination-row">${icon("folder")}<span id="destination-name" aria-live="polite"></span><button class="manual-link" id="pick-destination"></button></div><p class="field-note" id="destination-hint"></p><button class="text-button" id="use-download" hidden>${t("改用浏览器下载", "Use browser download")}</button></section>`,
+    '<button class="button primary" id="save"></button>',
   );
   const selected = () =>
     dialog.querySelector("input[name=format]:checked").value;
+  const canPick = typeof window.showDirectoryPicker === "function";
+  const error = $("export-dialog-error");
+  let directory = null,
+    busy = false;
+  function destination() {
+    $("destination-name").textContent = directory
+      ? directory.name
+      : t("浏览器下载", "Browser download");
+    $("pick-destination").hidden = !canPick;
+    $("pick-destination").textContent = directory
+      ? t("更换文件夹", "Change folder")
+      : t("选择文件夹", "Choose folder");
+    $("use-download").hidden = !directory;
+    $("destination-hint").textContent = directory
+      ? t(
+          "本页后续导出沿用此文件夹。同名报告会自动编号。",
+          "Further exports in this tab use this folder. Duplicate names are numbered.",
+        )
+      : canPick
+        ? t(
+            "可沿用浏览器下载位置，也可指定实验文件夹。",
+            "Use your usual download location or choose a project folder.",
+          )
+        : t(
+            "想自己选位置，可在浏览器下载设置中开启「每次询问保存位置」，或在导出后右键文件链接另存。",
+            "To choose a folder, enable “Ask where to save each file” in your browser’s download settings, or use Save link as on the exported file.",
+          );
+    $("save").innerHTML =
+      icon(directory ? "folder" : "download") +
+      (directory
+        ? t("保存到文件夹", "Save to folder")
+        : t("下载文件", "Download file"));
+  }
+  function lock(value) {
+    busy = value;
+    dialog.setAttribute("aria-busy", String(value));
+    for (const node of dialog.querySelectorAll("button,input,textarea"))
+      node.disabled = value;
+  }
+  dialog.addEventListener("cancel", (event) => {
+    if (busy) event.preventDefault();
+  });
+  $("pick-destination").onclick = async () => {
+    error.textContent = "";
+    lock(true);
+    try {
+      directory = await window.showDirectoryPicker({
+        id: "episode-diff-reports",
+        mode: "readwrite",
+        startIn: directory || "documents",
+      });
+    } catch (e) {
+      if (e.name !== "AbortError")
+        error.textContent = t(
+          "无法打开这个文件夹。可以重新选择，或使用浏览器下载。",
+          "Could not open that folder. Choose another one or use browser download.",
+        );
+    } finally {
+      lock(false);
+      destination();
+      $("pick-destination").focus();
+    }
+  };
+  $("use-download").onclick = () => {
+    directory = null;
+    error.textContent = "";
+    destination();
+    $("save").focus();
+  };
   dialog.onchange = () => {
     $("notes-wrap").hidden = selected() === "csv";
   };
-  let generation = 0;
-  dialog.addEventListener("close", () => {
-    generation++;
-    $("save").disabled = false;
-  });
   $("save").onclick = async () => {
-    const ticket = ++generation;
-    $("save").disabled = true;
-    $("export-dialog-error").textContent = "";
+    if (busy) return;
+    error.textContent = "";
+    lock(true);
+    $("save").textContent = t("正在保存…", "Saving…");
     try {
-      await save(selected(), $("notes").value);
-      if (ticket === generation) dialog.close();
+      if (
+        directory?.requestPermission &&
+        (await directory.requestPermission({ mode: "readwrite" })) !== "granted"
+      )
+        throw new DOMException("", "NotAllowedError");
+      const report = await build(selected(), $("notes").value);
+      if (directory) {
+        const name = await saveInDirectory(directory, report);
+        savedIn(directory.name, name);
+      } else download(report.blob, report.name);
+      dialog.close();
     } catch (e) {
-      if (ticket === generation)
-        $("export-dialog-error").textContent = message(e);
+      if (directory && e instanceof DOMException)
+        error.textContent = t(
+          "文件未保存。请检查文件夹权限和剩余空间，或改用浏览器下载再试。",
+          "File could not be saved. Check folder access and free space, or switch to browser download and retry.",
+        );
+      else error.textContent = message(e);
     } finally {
-      if (ticket === generation) $("save").disabled = false;
+      lock(false);
+      destination();
+      if (dialog.open) $("save").focus();
     }
   };
   return {
     open: () => {
-      $("export-dialog-error").textContent = "";
+      error.textContent = "";
+      destination();
       dialog.showModal();
     },
     clear: () => {

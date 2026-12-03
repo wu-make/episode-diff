@@ -26,8 +26,8 @@ export function eventName(name) {
 }
 export const signalName = (k) =>
   ({
-    rightTip: t("右侧末端", "Right tool tip"),
-    leftTip: t("左侧末端", "Left tool tip"),
+    rightTip: t("右侧末端位置", "Right tool tip"),
+    leftTip: t("左侧末端位置", "Left tool tip"),
     rightJaw: t("右夹爪开度", "Right gripper opening"),
     leftJaw: t("左夹爪开度", "Left gripper opening"),
   })[k] ||
@@ -53,24 +53,28 @@ export function timecode(seconds) {
 export function option(value, label, selected = false) {
   return new Option(label, value, false, selected);
 }
-export function download(blob, name) {
+function exportReceipt() {
   let record = $("last-report");
   if (!record) {
     record = document.createElement("p");
     record.id = "last-report";
     record.setAttribute("role", "status");
-    record.append(
-      document.createTextNode(t("上次导出　", "Last export  ")),
-      document.createElement("a"),
-    );
     $("notice").after(record);
   }
-  const a = record.querySelector("a"),
-    previous = a.getAttribute("href");
+  const previous = record.querySelector("a")?.href;
   if (previous) setTimeout(() => URL.revokeObjectURL(previous), 60000);
+  return record;
+}
+export function savedIn(folder, name) {
+  exportReceipt().textContent =
+    t("已保存到 ", "Saved to ") + folder + " / " + name;
+}
+export function download(blob, name) {
+  const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
   a.textContent = name;
+  exportReceipt().replaceChildren(t("上次下载　", "Last download  "), a);
   a.click();
 }
 const paths = {

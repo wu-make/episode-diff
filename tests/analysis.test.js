@@ -57,6 +57,28 @@ test("interpolates different sample rates and integrates in time", () => {
   near(r.times[r.first], 0.5);
   near(r.coverage, 3);
 });
+test("an off-sample anchor aligns a known 3D separation across different units and recording lengths", () => {
+  // After alignment, B − A is (3,4,12) mm times (t+1). Its norm is 13(t+1).
+  const a = parseCSV(
+    "t_s,right_x_m,right_y_m,right_z_m\n10,0,0,0\n11,0,0,0\n12,0,0,0\n13,0,0,0",
+  );
+  const b = parseCSV(
+    "t_ms,right_x_mm,right_y_mm,right_z_mm\n200,1.5,2,6\n700,3,4,12\n1700,6,8,24\n2200,7.5,10,30",
+  );
+  const config = { ...cfg, anchorA: 1.25, anchorB: 0.5, limit: 24 };
+  const r = compare(a, b, config);
+  assert.deepEqual([...r.times], [-0.5, -0.25, 0, 0.75, 1, 1.5]);
+  for (let i = 0; i < r.times.length; i++)
+    near(r.values[i], 13 * (1 + r.times[i]));
+  near(r.mean, 19.5);
+  near(r.coverage, 2);
+  near(r.times[r.first], 1);
+  near(r.values[r.peak], 32.5);
+  const raised = compare(a, b, { ...config, limit: 40 });
+  assert.equal(raised.first, -1);
+  near(raised.mean, r.mean);
+  near(raised.values[raised.peak], r.values[r.peak]);
+});
 test("aligns event clocks with separate start times; no extrapolation", () => {
   const a = run([
       [10, 2],

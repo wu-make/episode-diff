@@ -1,13 +1,4 @@
-import {
-  en,
-  t,
-  esc,
-  f,
-  seconds,
-  unitName,
-  signalName,
-  download,
-} from "./ui.js";
+import { en, t, esc, f, seconds, unitName, signalName } from "./ui.js";
 import { reportChart, chartLabel } from "./plot.js";
 
 function fields(r, a, b, anchor) {
@@ -290,13 +281,16 @@ async function word(doc) {
   });
   return Packer.toBlob(file);
 }
-export async function saveReport(format, r, a, b, anchor, notes, plane) {
+export async function buildReport(format, r, a, b, anchor, notes, plane) {
   const now = new Date(),
-    filename = "episode-diff-" + r.key + "-" + now.toISOString().slice(0, 10);
-  if (format === "csv") {
-    download(csv(r, a, b), filename + ".csv");
-    return;
-  }
+    date = [
+      now.getFullYear(),
+      ...[now.getMonth() + 1, now.getDate()].map((n) =>
+        String(n).padStart(2, "0"),
+      ),
+    ].join("-"),
+    name = "episode-diff-" + r.key + "-" + date + "." + format;
+  if (format === "csv") return { blob: csv(r, a, b), name };
   const doc = {
     ...fields(r, a, b, anchor),
     title: t("机器人操作差异报告", "Robot run comparison report"),
@@ -320,8 +314,5 @@ export async function saveReport(format, r, a, b, anchor, notes, plane) {
         " 平面的轨迹，A 为绿色实线，B 为棕色虚线，坐标单位为毫米。",
         " paths in millimetres. A is solid green and B is dashed brown.",
       );
-  download(
-    format === "docx" ? await word(doc) : html(doc),
-    filename + "." + format,
-  );
+  return { blob: format === "docx" ? await word(doc) : html(doc), name };
 }

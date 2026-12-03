@@ -8,4 +8,4 @@
 - [Source and README](https://github.com/wu-make/episode-diff): MIT-licensed source, local setup and issue tracker.
 - [Sample telemetry](https://wu-make.github.io/episode-diff/examples/a.csv) and [matching video](https://wu-make.github.io/episode-diff/examples/a.mp4).
 
-Reports are editable Word documents, standalone printable HTML or aligned CSV. The supplied recordings are original simulations of a two-gripper handoff.
+Reports are editable Word documents, standalone printable HTML or aligned CSV. Save them to a chosen local folder where supported, or use browser download. The quick guide beside Comparison setup explains the alignment anchor, signal and threshold with an example. The supplied recordings are original simulations of a two-gripper handoff.

@@ -29,6 +29,7 @@ let anchors = new Map(),
   current = 0,
   offsets = { a: 0, b: 0 };
 let playing = false,
+  waitingForVideo = false,
   raf = 0,
   lastWall = 0,
   analysisVersion = 0,
@@ -49,6 +50,7 @@ function status(text) {
 }
 function pause() {
   playing = false;
+  waitingForVideo = false;
   cancelAnimationFrame(raf);
   for (const s of sides) videos[s].pause();
   $("play").innerHTML = icon("play");
@@ -61,6 +63,14 @@ function mediaPosition(side, force) {
   if (!r) return;
   const time = Math.max(0, Math.min(r.duration, current + offsets[side]));
   $("time-" + side).textContent = timecode(time);
+  if (m.deferred && (playing || Math.abs(time - m.posterTime) > 1e-6)) {
+    m.deferred = false;
+    m.loading = true;
+    v.removeAttribute("poster");
+    v.preload = "auto";
+    v.src = m.src;
+    v.load();
+  }
   const end = Number.isFinite(v.duration) ? v.duration : Infinity;
   let note = "";
   if (!m.src) note = t("仅轨迹 · 未附视频", "Trajectory only · No video");
@@ -71,25 +81,47 @@ function mediaPosition(side, force) {
     );
   else if (time > end + 0.04)
     note = t("已超出这段视频的时长", "Beyond this video’s duration");
-  $("media-note-" + side).textContent = note;
-  $("media-note-" + side).hidden = !note;
-  if (!m.src || m.failed || v.readyState < 1 || note) {
+  const target = Math.min(time, Math.max(0, end - 0.001));
+  const distance = Math.abs(v.currentTime - target);
+  const sameSeek =
+    m.lastSeek !== undefined && Math.abs(m.lastSeek - target) < 0.001;
+  if (
+    m.loading &&
+    v.readyState >= 2 &&
+    !v.seeking &&
+    (distance < 0.002 || sameSeek)
+  )
+    m.loading = false;
+  const caption =
+    note || (m.loading ? t("正在读取画面…", "Loading video…") : "");
+  const overlay = $("media-note-" + side);
+  if (overlay.textContent !== caption) overlay.textContent = caption;
+  overlay.hidden = !caption;
+  if (m.deferred || v.readyState < 1 || note) {
     if (!v.paused) v.pause();
     return;
   }
-  const target = Math.min(time, Math.max(0, end - 0.001));
   if (
-    (force || !playing || Math.abs(v.currentTime - target) > 0.12) &&
-    Math.abs(v.currentTime - target) > 0.001 &&
+    (force || waitingForVideo || !playing || distance > 0.12) &&
+    distance > 0.001 &&
+    (!sameSeek || distance > 0.12) &&
     (force || !v.seeking)
   ) {
     try {
       v.currentTime = target;
+      m.lastSeek = target;
     } catch {
       /* Metadata may be changing during a source swap. */
     }
   }
-  if (playing && v.paused && !m.starting && !m.blocked && time < end - 0.01) {
+  if (
+    playing &&
+    !waitingForVideo &&
+    v.paused &&
+    !m.starting &&
+    !m.blocked &&
+    time < end - 0.01
+  ) {
     m.starting = true;
     v.playbackRate = Number($("speed").value);
     v.play()
@@ -139,8 +171,24 @@ function setTime(value, force = false) {
 }
 function tick(now) {
   if (!playing) return;
-  const dt = ((now - lastWall) / 1000) * Number($("speed").value);
+  const dt = waitingForVideo
+    ? 0
+    : ((now - lastWall) / 1000) * Number($("speed").value);
   lastWall = now;
+  if (waitingForVideo) {
+    waitingForVideo = sides.some((s) => {
+      const m = media[s],
+        v = videos[s];
+      return (
+        m.loading &&
+        !m.failed &&
+        !(
+          Number.isFinite(v.duration) &&
+          current + offsets[s] > v.duration + 0.04
+        )
+      );
+    });
+  }
   setTime(current + dt);
   if (current >= range.end - 1e-5) {
     pause();
@@ -158,6 +206,7 @@ function togglePlay() {
   if ($("play").disabled) return;
   if (current >= range.end - 1e-5) setTime(range.start, true);
   playing = true;
+  waitingForVideo = true;
   lastWall = performance.now();
   $("play").innerHTML = icon("pause");
   $("play").setAttribute("aria-label", t("暂停", "Pause"));
@@ -168,6 +217,13 @@ function togglePlay() {
   raf = requestAnimationFrame(tick);
 }
 $("play").onclick = togglePlay;
+$("open-manual").onclick = () => {
+  pause();
+  $("quick-manual").showModal();
+};
+$("quick-manual").addEventListener("close", () => {
+  $("open-manual").focus({ preventScroll: true });
+});
 $("speed").onchange = () => {
   for (const s of sides) videos[s].playbackRate = Number($("speed").value);
   lastWall = performance.now();
@@ -175,6 +231,10 @@ $("speed").onchange = () => {
 $("seek").oninput = (e) => {
   pause();
   setTime(Number(e.target.value), true);
+};
+$("go-zero").onclick = () => {
+  pause();
+  setTime(0, true);
 };
 function step(dir) {
   if ($("play").disabled) return;
@@ -238,6 +298,9 @@ function mount(side, run) {
       (preferAlternate ? run.alternateVideo : run.videoURL) ||
       "",
     alternative: preferAlternate ? run.videoURL : run.alternateVideo,
+    deferred: Boolean(run.demo),
+    posterTime: run.posterTime,
+    loading: Boolean(run.blobUrl),
     failed: false,
     starting: false,
   };
@@ -246,14 +309,19 @@ function mount(side, run) {
     "tracks-only",
     sides.every((s) => runs[s] && !media[s].src),
   );
-  v.onloadedmetadata = () => {
-    if (media[side] === m) mediaPosition(side, true);
-  };
+  v.onloadedmetadata =
+    v.onloadeddata =
+    v.onseeked =
+    v.oncanplay =
+      () => {
+        if (media[side] === m && !m.deferred) mediaPosition(side, false);
+      };
   v.onerror = () => {
-    if (media[side] !== m) return;
+    if (media[side] !== m || m.deferred || !m.src || !v.error) return;
     if (m.alternative) {
       m.src = m.alternative;
       m.alternative = null;
+      m.lastSeek = undefined;
       v.src = m.src;
       v.load();
       return;
@@ -263,8 +331,9 @@ function mount(side, run) {
   };
   v.pause();
   v.removeAttribute("poster");
-  if (run.demo) v.poster = rootPath + "examples/" + side + ".jpg";
-  if (m.src) v.src = m.src;
+  if (run.demo) v.poster = rootPath + "examples/" + side + "-peak.webp";
+  v.preload = m.deferred ? "none" : "auto";
+  if (m.src && !m.deferred) v.src = m.src;
   else v.removeAttribute("src");
   v.load();
   forget(old);
@@ -276,7 +345,10 @@ function mount(side, run) {
   $("source-" + side).title = run.source;
   $("info-" + side).textContent =
     run.count + " " + t("点", "pts") + " · " + f(run.duration, 2) + " s";
-  mediaPosition(side, true);
+  if (m.deferred) {
+    $("time-" + side).textContent = timecode(m.posterTime);
+    $("media-note-" + side).hidden = true;
+  } else mediaPosition(side, true);
 }
 function pairedEvents(a, b) {
   const byName = new Map(),
@@ -349,9 +421,9 @@ function resetSettings(preferDemo = false) {
       channelSpec($("signal").value).unit,
     );
   }
-  changed(true);
+  changed(true, preferDemo);
 }
-function tracker(auto) {
+function tracker(auto, showPoster) {
   const a = runs.a,
     b = runs.b,
     isManual = $("anchor").value === "manual";
@@ -385,15 +457,24 @@ function tracker(auto) {
   offsets = { a: at.a, b: at.b };
   range = overlap(a, b, at.a, at.b);
   $("anchor-note").textContent =
-    "A " + seconds(at.a) + "   /   B " + seconds(at.b);
+    "A " +
+    seconds(at.a) +
+    " · B " +
+    seconds(at.b) +
+    t("，都记作零秒。", " · both are time zero.");
   $("t-start").textContent = seconds(range.start);
   $("t-end").textContent = seconds(range.end);
   $("seek").min = range.start;
   $("seek").max = range.end;
-  setTime(auto ? 0 : current, true);
+  $("zero-label").textContent =
+    (isManual ? t("手动对齐", "Manual anchor") : at.text) + " · 0 s";
+  if (range.end > range.start)
+    $("zero-tick").style.left =
+      (-range.start / (range.end - range.start)) * 100 + "%";
+  setTime(showPoster ? media.a.posterTime - at.a : auto ? 0 : current, true);
   return range.end > range.start + 1e-9;
 }
-function changed(resetTime = false) {
+function changed(resetTime = false, showPoster = false) {
   pause();
   result = null;
   paths.set(null);
@@ -402,9 +483,28 @@ function changed(resetTime = false) {
   $("result-body").hidden = true;
   $("result-empty").hidden = false;
   $("result-signal").textContent = "—";
-  const ok = tracker(resetTime),
+  const ok = tracker(resetTime, showPoster),
     key = $("signal").value,
     limit = $("threshold").valueAsNumber;
+  $("signal-note").textContent = !key
+    ? t(
+        "可选项目来自两段录制共有的数据。",
+        "Choices come from data recorded in both runs.",
+      )
+    : key.endsWith("Tip")
+      ? t(
+          "看两次操作中，同一末端相距多少毫米。",
+          "Distance between this tip’s two positions, in millimetres.",
+        )
+      : key.endsWith("Jaw")
+        ? t(
+            "例如开度从 40% 到 55%，相差 15 个百分点。",
+            "For example, 40% and 55% open differ by 15 percentage points.",
+          )
+        : t(
+            "看同一关节在两次操作中相差多少度。",
+            "Difference between the two angles of this joint, in degrees.",
+          );
   const text =
     !runs.a || !runs.b
       ? t("导入 A 和 B 两段录制后即可比较。", "Import both A and B to compare.")
@@ -427,10 +527,12 @@ function changed(resetTime = false) {
   status(text);
   $("result-empty").textContent = text;
   $("play").disabled =
+    $("go-zero").disabled =
     $("prev").disabled =
     $("next").disabled =
     $("seek").disabled =
       !ok;
+  $("zero-tick").hidden = !ok;
   $("analyze").disabled = !ok || !key || !Number.isFinite(limit) || limit <= 0;
 }
 $("anchor").onchange = () => changed(true);
@@ -618,8 +720,8 @@ const exporter = createExporter(async (format, notes) => {
     anchor: anchorLabel(),
     plane: paths.plane(),
   };
-  const { saveReport } = await import("./report.js");
-  await saveReport(
+  const { buildReport } = await import("./report.js");
+  return buildReport(
     format,
     snapshot.result,
     snapshot.a,
@@ -685,6 +787,7 @@ async function demo() {
       return {
         ...info,
         demo: true,
+        posterTime: (side === "a" ? 179 : 197) / 24,
         videoURL: rootPath + "examples/" + side + ".mp4",
         alternateVideo: rootPath + "examples/" + side + ".webm",
         source: side + ".csv + " + side + ".mp4",

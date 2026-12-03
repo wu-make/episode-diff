@@ -18,7 +18,6 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import urlopen
 
-import websocket
 from PIL import Image
 
 
@@ -68,6 +67,8 @@ class LocalFiles(BaseHTTPRequestHandler):
 
 class Browser:
     def __init__(self, chrome, profile, url):
+        import websocket
+
         hidden = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
         self.process = subprocess.Popen(
             [chrome,'--headless=new','--disable-background-networking','--disable-extensions',
@@ -126,6 +127,19 @@ class Browser:
             self.process.kill()
 
 
+def write_peak_poster(folder, run):
+    # The default right-tip comparison peaks at these zero-based video frames.
+    frame = {'a': 179, 'b': 197}[run]
+    result = subprocess.run([
+        'ffmpeg', '-v', 'error', '-i', str(folder/f'{run}.mp4'),
+        '-vf', f'select=eq(n\\,{frame})', '-frames:v', '1',
+        '-f', 'image2pipe', '-c:v', 'png', '-',
+    ], check=True, capture_output=True)
+    with Image.open(io.BytesIO(result.stdout)) as image:
+        image.thumbnail((840, 473), Image.Resampling.LANCZOS)
+        image.save(folder/f'{run}-peak.webp', 'WEBP', quality=82, method=6)
+
+
 def render(browser, run, out, still):
     start = time.monotonic()
     if still is not None:
@@ -166,6 +180,7 @@ def render(browser, run, out, still):
                 process.wait()
         for ext in ['jpg','csv','mp4']:
             os.replace(base/f'{run}.{ext}',out/f'{run}.{ext}')
+        write_peak_poster(out, run)
 
 
 def main():

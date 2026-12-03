@@ -18,7 +18,9 @@ Each event marks the frame where the named action completes.
 
 The video and CSV use the same deterministic kinematic state at 24 frames/s.
 Row zero matches video frame zero. The last sample remains on screen for one
-frame. Each JPEG is the opening frame of its recording. The timing, geometry
+frame. Each JPEG is the opening frame of its recording. The small WebP previews
+show the default comparison at its peak, frames 179 (A) and 197 (B), counted
+from zero. They are extracted from the encoded videos. The timing, geometry
 and motion were created for Episode Diff and are distributed under the project
 licence. The videos show a scripted simulation.
 
@@ -40,4 +42,4 @@ and run the generator with the paths to your Three.js package and Chrome binary.
   python source/render.py --three ./node_modules/three --chrome /path/to/chrome
 
 source/scene.mjs defines the geometry, lighting, trajectories and events.
-source/render.py writes the CSV, MP4 and JPEG files next to this note.
+source/render.py writes the CSV, MP4, JPEG and WebP files next to this note.

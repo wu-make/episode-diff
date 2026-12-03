@@ -11,8 +11,10 @@ The example follows a ring across a simulated workbench. Both runs place it succ
 ## Bring two recordings
 
 1. Select **Import run**, choose A and add its trajectory with an optional synchronized video. Select **Use this run**, then repeat for B.
-2. Choose a shared event, the recording start or two manual anchors. A separate scrubber for each manual anchor helps locate the same action in the videos. Repeated events are numbered.
-3. Choose a signal and threshold, then **Run analysis**. Click the plot, peak or first threshold sample to seek. Space toggles playback. The arrow keys step through actual samples when the workbench background has focus.
+2. Under **Align the runs at**, choose a shared event, the recording start or two manual timestamps. Each anchor is the instant its recording calls time zero. A separate scrubber for each manual timestamp helps locate the same action in the videos.
+3. Under **What to compare**, choose a signal, such as right tool-tip position or gripper opening. Set the threshold and select **Run analysis**. Click the plot, peak or first threshold sample to seek. Space toggles playback. The arrow keys step through actual samples when the workbench background has focus.
+
+Click **Handoff · 0 s** under the timeline to inspect the two handoffs together. The **Quick guide** beside Comparison setup explains the controls in place. On first load, the workbench computes the example and displays two stills from the peak. Playing or moving to another frame loads the corresponding videos.
 
 | Input | What you can compare |
 | --- | --- |
@@ -40,6 +42,8 @@ The workbench compares the overlapping interval on the union of sample times, in
 Open **Tool-tip path overlay** to see both paths in the XY, XZ or YZ plane. Clicking a path point seeks both runs. The overlay opens automatically for a pair of trajectory-only runs. Leave it open to include the selected projection in a Word or HTML report.
 
 **Export report** downloads an editable Word document, a standalone HTML report with an embedded plot, or a CSV with both clocks, source timestamps, signal differences and validity flags. The HTML file opens offline and prints to PDF from a browser.
+
+For repeated exports, use **Choose folder** under **Save location**, then **Save to folder**. The tab reuses the chosen destination and adds `(2)`, `(3)` and so on to duplicate names. Browsers that offer **Browser download** alone can still prompt for a destination through their download settings. You can also use **Save link as** on the link that appears after export.
 
 ## Run it locally
 

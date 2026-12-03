@@ -108,9 +108,17 @@ export function compare(a, b, { key, anchorA, anchorB, limit }) {
     [a, anchorA],
     [b, anchorB],
   ]) {
-    for (const t of run.times)
-      if (t - anchor > start + EPS && t - anchor < end - EPS)
-        grid.push(t - anchor);
+    for (const t of run.times) {
+      const aligned = t - anchor;
+      // The grid already contains an exact zero, including when converting
+      // millisecond timestamps leaves a tiny negative remainder at the anchor.
+      if (
+        Math.abs(aligned) > EPS &&
+        aligned > start + EPS &&
+        aligned < end - EPS
+      )
+        grid.push(aligned);
+    }
   }
   grid.sort((x, y) => x - y);
   const times = Float64Array.from(

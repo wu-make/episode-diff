@@ -43,13 +43,18 @@ export function drawPlot(canvas, r, width, height, scale = 1) {
     ctx.stroke();
     ctx.fillText(Number(v.toPrecision(4)).toString(), box.left - 7, y(v) + 4);
   }
-  const n = width < 450 ? 3 : 6;
+  const n = width < 450 ? 3 : 6,
+    containsAnchor = r.start < 0 && r.end > 0;
   for (let i = 0; i <= n; i++) {
     const value = r.start + ((r.end - r.start) * i) / n;
+    if (containsAnchor && Math.abs(x(value) - x(0)) < 42) continue;
     ctx.textAlign = i === 0 ? "left" : i === n ? "right" : "center";
     ctx.fillText(Number(value.toFixed(2)) + " s", x(value), height - 7);
   }
-  if (r.start < 0 && r.end > 0) {
+  if (containsAnchor) {
+    ctx.fillStyle = "#315d4c";
+    ctx.textAlign = "center";
+    ctx.fillText("0 s", x(0), height - 7);
     ctx.strokeStyle = "#a2b0a6";
     ctx.setLineDash([2, 4]);
     ctx.beginPath();
