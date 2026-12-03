@@ -24,19 +24,25 @@ export function eventName(name) {
   };
   return Object.hasOwn(labels, name) ? labels[name] : name;
 }
-export const signalName = (k) =>
-  ({
+export const signalName = (k, signal) =>
+  signal?.label ||
+  {
     frameRGB: t("视频画面差异", "Video frame difference"),
     rightTip: t("右侧末端位置", "Right tool tip"),
     leftTip: t("左侧末端位置", "Left tool tip"),
     rightJaw: t("右夹爪开度", "Right gripper opening"),
     leftJaw: t("左夹爪开度", "Left gripper opening"),
-  })[k] ||
+  }[k] ||
   (k.startsWith("left")
     ? t("左关节 ", "Left joint ")
     : t("右关节 ", "Right joint ")) +
     (Number(k.split("Q")[1]) + 1);
-export const unitName = (unit) => (unit === "pp" ? t("百分点", "pp") : unit);
+export const unitName = (unit) =>
+  unit === "native"
+    ? t("原单位", "native units")
+    : unit === "pp"
+      ? t("百分点", "pp")
+      : unit;
 export const f = (n, digits = 2) =>
   Number.isFinite(n) ? n.toFixed(digits) : "—";
 export const seconds = (n) => f(n, 3) + " s";

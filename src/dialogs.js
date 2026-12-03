@@ -12,7 +12,7 @@ import {
 import { autoMap, csvHeaders, validateMapping } from "./telemetry.js";
 import { saveInDirectory } from "./save.js";
 
-function createDialog(id, title, body, actions) {
+export function createDialog(id, title, body, actions) {
   const dialog = document.createElement("dialog");
   dialog.className = "dialog";
   dialog.id = id;
@@ -23,7 +23,7 @@ function createDialog(id, title, body, actions) {
     b.onclick = () => dialog.close();
   return dialog;
 }
-export function createImporter({ apply, discard, load }) {
+export function createImporter({ apply, discard, load, openLeRobot }) {
   const dialog = createDialog(
     "import-dialog",
     t("导入录制", "Import a recording"),
@@ -31,6 +31,7 @@ export function createImporter({ apply, discard, load }) {
   <div class="seg" role="group" aria-label="${t("目标录制", "Destination run")}"><button id="pick-a">A · ${t("参考录制", "Reference")}</button><button id="pick-b">B · ${t("对照录制", "Comparison")}</button></div>
   <div class="drop" id="drop"><strong>${t("把这一段的文件拖到这里", "Drop the files for one recording here")}</strong><p class="small">${t("一段视频、一份轨迹，或同一次实验的轨迹和视频。也可选 MIRA ZIP。", "A video, a trajectory, or both from this run. MIRA ZIP is also supported.")}</p><div class="drop-actions"><button class="button" id="choose-files">${icon("file", 15)}${t("选择文件", "Choose files")}</button><button class="button" id="choose-folder">${icon("folder", 15)}${t("选择文件夹", "Choose folder")}</button></div></div>
   <input type="file" id="file-input" accept=".zip,.csv,.tsv,.jsonl,.json,.mp4,.webm,.m4v,.mov" multiple hidden><input type="file" id="folder-input" webkitdirectory multiple hidden>
+  <div class="dataset-entry"><button class="button" id="open-lerobot">${icon("folder", 15)}LeRobot v3</button><p class="small">${t("从数据集文件夹选同一任务的两条 episode 和相机视角。", "Choose two episodes of one task and a camera from a dataset folder.")}</p></div>
   <ul class="file-list" id="files"></ul><label class="field-label" for="run-name">${t("录制名称（可选）", "Run name (optional)")}</label><input class="field-input" id="run-name" maxlength="120" placeholder="${t("例如，交接实验第二次", "For example, handoff trial 2")}"><details class="mapping" id="mapping" hidden><summary>${t("CSV 列与单位", "CSV columns and units")}</summary><div id="mapping-controls"></div></details>
   <p class="small" style="margin-top:12px">${t("文件仅在本机读取。", "Files are read on this device.")} <a target="_blank" rel="noopener" href="./guide/">${t("查看格式", "File formats")}</a> · <a href="${rootPath}examples/a.csv" download>${t("示例 CSV", "Sample CSV")}</a></p>`,
     `<button class="button primary" id="use-run" disabled>${t("使用这段录制", "Use this run")}</button>`,
@@ -44,6 +45,10 @@ export function createImporter({ apply, discard, load }) {
     busy = false;
   const error = $("import-dialog-error"),
     panel = $("mapping-controls");
+  $("open-lerobot").onclick = () => {
+    dialog.close();
+    openLeRobot();
+  };
   function buttons() {
     $("pick-a").setAttribute("aria-pressed", side === "a");
     $("pick-b").setAttribute("aria-pressed", side === "b");
@@ -53,6 +58,7 @@ export function createImporter({ apply, discard, load }) {
       "pick-b",
       "choose-folder",
       "choose-files",
+      "open-lerobot",
       "run-name",
     ])
       $(id).disabled = busy;
@@ -233,7 +239,23 @@ export function createImporter({ apply, discard, load }) {
     add([...e.target.files]);
     e.target.value = "";
   };
-  $("folder-input").onchange = $("file-input").onchange;
+  $("folder-input").onchange = (e) => {
+    const selected = Array.from(e.target.files);
+    e.target.value = "";
+    if (
+      selected.some((file) =>
+        /(?:^|\/)meta\/info\.json$/.test(file.webkitRelativePath),
+      ) &&
+      selected.some((file) =>
+        /(?:^|\/)meta\/episodes\/chunk-\d+\/file-\d+\.parquet$/.test(
+          file.webkitRelativePath,
+        ),
+      )
+    ) {
+      dialog.close();
+      openLeRobot(selected);
+    } else add(selected);
+  };
   $("choose-files").onclick = () => $("file-input").click();
   $("choose-folder").onclick = () => $("folder-input").click();
   if (!("webkitdirectory" in $("folder-input")))

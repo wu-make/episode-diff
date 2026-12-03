@@ -12,6 +12,14 @@ The example follows a ring across a simulated workbench. Both runs place it succ
 
 ## Bring two recordings
 
+### A LeRobot v3 dataset
+
+Choose **Import run → LeRobot v3** and select the local folder containing `meta/info.json`. Pick a task, two different episodes, a numeric feature and a shared camera. The workbench reads each episode’s Parquet rows and the selected camera’s interval inside its video shard. You can compare one feature component, inspect frames, or use either input alone. [Open the importer](https://wu-make.github.io/episode-diff/en/?import=lerobot) · [Layout and methods](https://wu-make.github.io/episode-diff/en/guide/#lerobot)
+
+For a reproducible example, open the PushT dataset and choose episodes **1** and **2**. Aligned at their starts, `observation.state[0]` has a time-weighted mean absolute difference of **97.79 native units** across 118 paired times. Switch to the camera to see the pusher and T-shaped block. [PushT revision used here](https://huggingface.co/datasets/lerobot/pusht/tree/7628202a2180972f291ba1bc6723834921e72c19)
+
+### Individual trajectories or clips
+
 1. Select **Import run**, choose A and add its trajectory, its camera clip, or both from that trial. Select **Use this run**, then repeat for B.
 2. Under **Align the runs at**, choose a shared event, the recording start or two manual timestamps. Each anchor is the instant its recording calls time zero. A separate scrubber for each manual timestamp helps locate the same action in the videos.
 3. Under **What to compare**, choose a signal, such as right tool-tip position, gripper opening or video frame difference. Set the threshold and select **Run analysis**. Click the plot, peak or first threshold sample to seek. Space toggles playback. The arrow keys step through actual samples when the workbench background has focus.
@@ -20,6 +28,7 @@ Click **Handoff · 0 s** under the timeline to inspect the two handoffs together
 
 | Input | What you can compare |
 | --- | --- |
+| Local LeRobot v3 folder | Two episodes of the same task, using a numeric feature component, a shared camera, or both. |
 | MIRA v1 / v2 ZIP or extracted folder | Left and right tool-tip positions, gripper opening and recorded joint angles. |
 | UTF-8 CSV / TSV | One or two XYZ triplets in metres or millimetres, or gripper opening from 0 to 1. Map custom headers in the import dialog. |
 | Two videos, no telemetry | Compare frames from MP4, WebM, M4V or MOV files with a codec supported by your browser. Use the recording start or choose a timestamp in each clip. |
@@ -71,7 +80,7 @@ npm run dev
 
 Run `npm test` for parser, trajectory, colour and sampling checks and `npm run build` for the static site in `dist/`. Browser checks use Python 3.8+ (standard library) to verify each exported ROSMA sample. Build first, install Chromium with `npx playwright install chromium` and run `npm run test:browser`.
 
-All imported files stay in the current browser tab. No account or API key is required. Reloading clears the session. Each run supports up to 200,000 samples, 64 MiB of telemetry and 512 MiB of video. Local codec and frame access depend on the browser and operating system. Decoding failures are reported in the workbench.
+All imported files stay in the current browser tab. No account or API key is required. Reloading clears the session. Individual recordings support up to 200,000 samples, 64 MiB of telemetry and 512 MiB of video. LeRobot reads the chosen episode and feature (up to 200,000 rows and 4 million values per episode) and seeks in the shared camera file. Local codec and frame access depend on the browser and operating system. Decoding failures are reported in the workbench.
 
 ## Cite the software and data
 

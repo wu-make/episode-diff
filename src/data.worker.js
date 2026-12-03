@@ -1,15 +1,25 @@
 import { importFiles } from "./import.js";
 import { compare } from "./analysis.js";
 const runs = new Map();
+const datasets = new Map();
 self.onmessage = async ({ data: { id, type, payload } }) => {
   try {
     let output = null,
       transfer = [];
-    if (type === "import") {
-      const { run, info, blob } = await importFiles(
-        payload.files,
-        payload.options,
-      );
+    if (type === "dataset-open") {
+      const { openDataset } = await import("./lerobot.js");
+      const dataset = await openDataset(payload.entries);
+      datasets.set(id, dataset);
+      output = { ...dataset.summary, id };
+    } else if (type === "dataset-close") {
+      datasets.delete(payload.id);
+    } else if (type === "import" || type === "dataset-read") {
+      const { run, info, blob } =
+        type === "import"
+          ? await importFiles(payload.files, payload.options)
+          : await (
+              await import("./lerobot.js")
+            ).readEpisode(datasets.get(payload.dataset), payload);
       if (run) runs.set(id, run);
       output = {
         ...info,
@@ -29,6 +39,7 @@ self.onmessage = async ({ data: { id, type, payload } }) => {
         runs.get(payload.b),
         payload.config,
       );
+      output.signal = runs.get(payload.a).signals?.[payload.config.key];
       transfer = [
         output.times.buffer,
         output.values.buffer,

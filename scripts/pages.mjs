@@ -12,13 +12,13 @@ for (const en of [false, true]) {
   const prefix = en ? "en/" : "",
     lang = en ? "en" : "zh-CN";
   const appDescription = l(
-    "RoboRun Diff 在本地浏览器对齐两次机器人操作。两份轨迹可比较末端路径、夹爪开度和关节角，两段视频可比较采样画面的 RGB 差异并查看差异图。支持 CSV、TSV、MIRA 及 Word、HTML、CSV 报告。",
-    "RoboRun Diff compares robot trajectories or videos locally. Align two demonstrations, inspect tool paths and joint angles, or compare sampled video frames with RGB difference maps. Import CSV, TSV and MIRA. Export Word, HTML or CSV.",
+    "RoboRun Diff 在本地浏览器对齐两次机器人操作。两份轨迹可比较末端路径、夹爪开度和关节角，两段视频可比较采样画面的 RGB 差异并查看差异图。可直接导入 LeRobot v3 的两条 episode，或用 CSV、TSV、MIRA，导出 Word、HTML、CSV 报告。",
+    "RoboRun Diff compares robot trajectories or videos locally. Align two demonstrations, inspect tool paths and joint angles, or compare sampled video frames with RGB difference maps. Import LeRobot v3 episodes, CSV, TSV or MIRA. Export Word, HTML or CSV.",
   );
   for (const guide of [false, true]) {
     const desc = guide ? l(
-      "用 ROSMA 真实 dVRK 轨迹复算末端偏差。了解录制对齐、坐标与单位、视频像素差异，以及如何导出实验报告。",
-      "Reproduce a dVRK tool-tip comparison on public ROSMA trajectories. Learn how recording alignment, coordinates, frame differences and report exports work.",
+      "从 LeRobot v3 选择 episode 和相机，用 ROSMA 真实 dVRK 轨迹复算末端偏差。了解录制对齐、坐标与单位、视频像素差异，以及如何导出实验报告。",
+      "Import LeRobot v3 episodes and cameras or reproduce a dVRK tool-tip comparison on public ROSMA trajectories. Learn how recording alignment, coordinates, frame differences and report exports work.",
     ) : appDescription;
     const path = prefix + (guide ? "guide/" : "");
     const root = "../".repeat(path.split("/").filter(Boolean).length) || "./";
@@ -43,7 +43,7 @@ for (const en of [false, true]) {
         : {
             applicationCategory: "DeveloperApplication",
             alternateName: ["Episode Diff", "机器人轨迹与视频对照"],
-            featureList: ["Robot trajectory comparison", "Video-only frame comparison", "Aligned RGB difference maps", "Event alignment", "Local Word, HTML and CSV export"],
+            featureList: ["Robot trajectory comparison", "Video-only frame comparison", "Aligned RGB difference maps", "Event alignment", "Native LeRobot v3 episode and camera comparison", "Local Word, HTML and CSV export"],
             operatingSystem: "Web browser",
             isAccessibleForFree: true,
             codeRepository: repo,
@@ -72,7 +72,7 @@ for (const en of [false, true]) {
       <div class="setting" id="frame-options" hidden><label for="frame-rate">${l("每秒比较几对画面", "Frame pairs per second")}</label><select id="frame-rate"><option value="1">1 Hz</option><option value="4" selected>4 Hz</option><option value="12">12 Hz</option></select><p class="field-note">${l("长视频自动拉大间隔，最多比较 241 对。", "Long clips use a wider interval, up to 241 pairs.")}</p></div>
       <div class="run-analysis"><button class="button analyze" id="analyze" disabled>${icon("chart")}${l("运行分析", "Run analysis")}</button><button class="text-button" id="cancel-frames" hidden>${l("取消画面分析", "Cancel frame analysis")}</button><p class="setting-status" id="settings-status" role="status"></p></div></div></aside></div>
       <dialog class="dialog quick-manual" id="quick-manual" aria-labelledby="quick-title"><header><h2 id="quick-title">${l("工作台说明书", "Workbench quick guide")}</h2><form method="dialog"><button class="icon-button" aria-label="${l("关闭说明书", "Close guide")}">${icon("close")}</button></form></header>
-      <div class="manual-content"><section><h3>${l("从两段录制开始", "Bring in two recordings")}</h3><p>${l("点「导入录制」，把第一次实验放进 A，第二次放进 B。两份轨迹或两段视频都可以，有轨迹和同步视频就一起选。也可以直接用工作台上的圆环交接示例。", "Choose Import run. Put the first run in A and the second in B. Use two trajectories, two videos, or both for each run, or try the ring handoff already on the workbench.")}</p><p><a href="${home}?example=rosma" target="_blank" rel="noopener">${l("打开 ROSMA 真机穿线轨迹", "Open the ROSMA dVRK wire-chasing trials")}</a></p></section>
+      <div class="manual-content"><section><h3>${l("从两段录制开始", "Bring in two recordings")}</h3><p>${l("点「导入录制」，把第一次实验放进 A，第二次放进 B。两份轨迹或两段视频都可以，有轨迹和同步视频就一起选。LeRobot v3 可从同一文件夹挑两条 episode，也可以直接用圆环交接示例。", "Choose Import run. Put the first run in A and the second in B. Use two trajectories, two videos, or both for each run, or choose LeRobot v3 for two episodes from one dataset folder. You can also try the ring handoff on the workbench.")}</p><p><a href="${home}?example=rosma" target="_blank" rel="noopener">${l("打开 ROSMA 真机穿线轨迹", "Open the ROSMA dVRK wire-chasing trials")}</a></p></section>
 <section><h3>${l("找同一个动作，当作零秒", "Pick the moment that both runs call zero")}</h3><p>${l("这就是「对齐锚点」。示例里，A 在 5.50 秒交接，B 在 6.25 秒交接。点时间轴下的「交接 · 0 s」，两段都会停在交接时刻。+1 秒就是各自交接后一秒。没有动作标记时，选「手动指定时间」，分别找到那一帧。", "This is the alignment anchor. A hands off the ring at 5.50 s and B at 6.25 s. Click Handoff · 0 s below the timeline to see both handoffs. At +1 s you are one second past each one. With unlabelled recordings, choose Manual timestamps and find the same action in each run.")}</p></section>
       <section><h3>${l("选一项数据，看它差多少", "Choose the measurement you care about")}</h3><p>${l("「比较通道」就是选哪一路数据。想看末端偏了多远，选末端位置。想看夹爪张开多少，选夹爪开度。要看摄像机拍到的变化，选「视频画面差异」。列表只显示两次都有的项目。填好阈值，点「运行分析」，再点「最大偏差」回到对应画面。", "A signal is one measurement from both runs. Choose a tool tip to compare positions, or gripper opening to compare how far the jaws opened. Choose Video frame difference to inspect camera footage. Set a threshold, run the analysis, then click Peak difference to inspect both frames.")}</p></section>
       <section><h3>${l("把这次对照带走", "Save the comparison")}</h3><p>${l("点「导出报告」。Word 和网页报告能带上图和实验备注，CSV 保留每个对齐时刻的数值。保存位置在导出窗口里选。", "Choose Export report. Word and HTML include the plot and your notes. CSV keeps individual samples. Pick the destination in the export window.")}</p></section></div>
@@ -90,6 +90,11 @@ for (const en of [false, true]) {
       <p>${l("两段各自从录制起点算零秒，起始位姿已有 30.84 mm 的差异。共有 15.778 秒可以比较，1,579 个配对时刻的时间加权均值为 61.11 mm，峰值为 93.19 mm，出现在第 14.078 秒。这里没有动作标记，两次练习在同一秒可能做到不同步骤。读图时应同时考虑动作节奏和起始位置。", "The first samples are already 30.84 mm apart. Aligning the recording starts gives 15.778 s of overlap and 1,579 paired times. The time-weighted mean is 61.11 mm and the 93.19 mm peak occurs at 14.078 s. These files have no gesture markers. Differences include starting pose and the pace of each repetition.")}</p>
       <p><a href="${home}?example=rosma">${l("打开真机对照", "Compare the trials")}</a> · <a href="${root}examples/rosma/report.html">${l("阅读英文示例报告", "Read the sample report")}</a> · <a href="${repo}/tree/main/public/examples/rosma">${l("取数步骤与独立复算脚本", "Extraction notes and independent Python check")}</a></p>
       <p>${l("数据作者", "Dataset by")} Irene Rivas-Blanco, Carlos Pérez-del-Pulgar, Andrea Mariani &amp; Giuseppe Tortora. <a href="https://doi.org/10.5281/zenodo.7100542">ROSMA, Zenodo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+      <h2 id="lerobot">${l("从 LeRobot v3 中挑两次示范","Choose two demonstrations from LeRobot v3")}</h2>
+      <p>${l("打开「导入录制 → LeRobot v3」，选择包含 meta/info.json 的本地数据集根目录。在任务下选择不同的 A 和 B，再选数值字段和共同相机。只下载了轨迹或只下载了相机分片也可以使用，只要保留 episode 索引和对应的文件夹结构。","Open Import run → LeRobot v3 and choose the local dataset folder containing meta/info.json. Pick two different episodes under one task, then select a numeric feature and a camera present in both. A partial download can contain just the data or just a camera if it retains the episode index and folder layout.")}</p>
+      <p>${l("工具从 meta/episodes 的 Parquet 分片读取 episode 编号、任务和全局行区间，再从 data 分片中读取所选字段和原始 timestamp。observation.state、action 等一维数值向量可逐分量比较，数值不换算单位。相机支持元数据标记为 video 的外部视频文件，按所选相机各自的 from_timestamp 到 to_timestamp 取帧。内嵌于 Parquet 的 image 列目前不参与画面对照。","The episode index supplies task labels, global row ranges and each camera’s from_timestamp and to_timestamp. The data reader selects the original timestamps and one scalar or one-dimensional numeric feature such as observation.state or action. Choose a component in the workbench to compare its native values. Camera comparison reads external video features. Embedded Parquet image columns are currently outside the camera importer’s scope.")}</p>
+<p>${l("时间轴从各条录制的起点开始。若演示动作起始时间不同，可以手动指定锚点。在共享视频的首尾边界最多向内取 1 毫秒，避免读到相邻 episode 的画面。CSV 保留任务、相机、相对时间和实际请求的视频文件时间。Word 和 HTML 保留任务、episode 编号、相机及源区间。","The timeline starts at each recording’s own zero. Choose manual anchors when the demonstrated action starts at different moments. At either video boundary, seeks stay up to 1 ms inside the selected episode. Frame CSVs include the task, camera, local time and actual seek time in the shared file. Word and HTML reports retain the task, episode numbers, camera and source ranges.")}</p>
+      <p><a href="${home}?import=lerobot">${l("打开 LeRobot 导入窗口","Open the LeRobot importer")}</a> · <a href="https://huggingface.co/datasets/lerobot/pusht/tree/7628202a2180972f291ba1bc6723834921e72c19">${l("试用官方 PushT 数据集","Try the public PushT dataset")}</a> · <a href="https://huggingface.co/docs/lerobot/lerobot-dataset-v3">${l("LeRobot v3 格式","LeRobot v3 format")}</a></p>
       <h2>${l("导入 CSV 和视频", "Import a CSV and video")}</h2><p>${l("点「导入录制」，选 A 或 B，把一份 UTF-8 编码的 CSV（也支持 TSV）和对应的视频一起拖进去。可分次添加，再点「使用这段录制」。没有视频也可以分析。自定义列名可在导入窗口映射。", "Choose Import run, pick A or B, then add a UTF-8 CSV (or TSV) and its video. Files can be added separately before selecting Use this run. A trajectory also works on its own. Map custom column names in the import dialog.")}</p>
       <pre>t_s,right_x_m,right_y_m,right_z_m,event
 0.00,0.100,0.200,0.300,
@@ -122,6 +127,10 @@ const runtimePackages = [
   "@zip.js/zip.js",
   "docx",
   "fflate",
+  "fzstd",
+  "hyparquet",
+  "hyparquet-compressors",
+  "hysnappy",
   "nanoid",
   "papaparse",
 ];

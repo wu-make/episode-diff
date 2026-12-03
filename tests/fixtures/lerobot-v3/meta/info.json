@@ -1,0 +1,57 @@
+{
+  "codebase_version": "v3.0",
+  "robot_type": "fixture",
+  "total_episodes": 3,
+  "total_frames": 12,
+  "fps": 4,
+  "features": {
+    "observation.images.top": {
+      "dtype": "video",
+      "shape": [
+        48,
+        64,
+        3
+      ],
+      "names": [
+        "height",
+        "width",
+        "channels"
+      ]
+    },
+    "observation.images.wrist": {
+      "dtype": "video",
+      "shape": [
+        48,
+        64,
+        3
+      ],
+      "names": [
+        "height",
+        "width",
+        "channels"
+      ]
+    },
+    "observation.state": {
+      "dtype": "float64",
+      "shape": [
+        2
+      ],
+      "names": [
+        "shoulder",
+        "gripper"
+      ]
+    },
+    "action": {
+      "dtype": "float64",
+      "shape": [
+        2
+      ],
+      "names": [
+        "shoulder",
+        "gripper"
+      ]
+    }
+  },
+  "data_path": "data/chunk-{chunk_index:03d}/file-{file_index:03d}.parquet",
+  "video_path": "videos/{video_key}/chunk-{chunk_index:03d}/file-{file_index:03d}.mp4"
+}

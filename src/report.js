@@ -1,5 +1,7 @@
 import { en, t, esc, f, seconds, unitName, signalName } from "./ui.js";
 import { reportChart, chartLabel } from "./plot.js";
+import { sourceVideoTime } from "./media-time.js";
+import Papa from "papaparse";
 
 function fields(r, a, b, anchor) {
   const unit = unitName(r.unit),
@@ -33,7 +35,7 @@ function fields(r, a, b, anchor) {
       t("对齐锚点", "Alignment"),
       anchor + "  (A " + seconds(r.anchorA) + ", B " + seconds(r.anchorB) + ")",
     ],
-    [t("比较通道", "Signal"), signalName(r.key) + " (" + unit + ")"],
+    [t("比较通道", "Signal"), signalName(r.key, r.signal) + " (" + unit + ")"],
     [
       t("相对时间范围", "Aligned interval"),
       seconds(r.start) + " — " + seconds(r.end),
@@ -41,6 +43,31 @@ function fields(r, a, b, anchor) {
   ];
   for (const credit of new Set([a.credit, b.credit].filter(Boolean))) {
     setup.push([t("示例数据来源", "Example data credit"), credit]);
+  }
+  for (const [run, side] of [
+    [a, "A"],
+    [b, "B"],
+  ]) {
+    const meta = run.lerobot;
+    if (meta)
+      setup.push([
+        "LeRobot " + side,
+        [
+          meta.dataset + " · #" + meta.episode,
+          meta.task,
+          meta.feature,
+          t("数据行", "Data rows") + " [" + meta.from + ", " + meta.to + ")",
+          meta.camera &&
+            meta.camera +
+              " [" +
+              meta.videoStart +
+              " s, " +
+              meta.videoEnd +
+              " s)",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ]);
   }
   const results = [
     [t("时间加权平均偏差", "Time-weighted mean"), val(r.mean)],
@@ -119,20 +146,25 @@ function fields(r, a, b, anchor) {
     "在共同时间范围内线性插值，以有效时长对偏差做梯形积分。缺值、已记录的跳帧和超过三倍中位采样间隔的区间从积分中排除。",
     "Linear interpolation on the union of timestamps in the overlap. The mean uses trapezoidal integration over valid time. Missing values, recorded discontinuities and gaps above three median sample intervals are excluded.",
   );
-  const signalMethod = r.key.endsWith("Tip")
+  const signalMethod = r.signal
     ? t(
-        "末端偏差为共同坐标系下的三维欧氏距离。",
-        "Tip difference is 3D Euclidean distance in a shared coordinate frame.",
+        "按所选数值分量的原始单位计算绝对差。",
+        "Absolute difference of the selected feature component in its native units.",
       )
-    : r.key.endsWith("Jaw")
+    : r.key.endsWith("Tip")
       ? t(
-          "夹爪开度偏差以百分点表示。",
-          "Gripper-opening difference is expressed in percentage points.",
+          "末端偏差为共同坐标系下的三维欧氏距离。",
+          "Tip difference is 3D Euclidean distance in a shared coordinate frame.",
         )
-      : t(
-          "关节角按原始展开方式直接取绝对差，转换为度。",
-          "Joint differences are absolute differences of the supplied, unwrapped angles, converted to degrees.",
-        );
+      : r.key.endsWith("Jaw")
+        ? t(
+            "夹爪开度偏差以百分点表示。",
+            "Gripper-opening difference is expressed in percentage points.",
+          )
+        : t(
+            "关节角按原始展开方式直接取绝对差，转换为度。",
+            "Joint differences are absolute differences of the supplied, unwrapped angles, converted to degrees.",
+          );
   const warnings = [a, b].flatMap((run, i) =>
     run.interrupted
       ? [(i ? "B" : "A") + " " + t("为中断录制。", "was interrupted.")]
@@ -156,10 +188,36 @@ function fields(r, a, b, anchor) {
   };
 }
 function csv(r, a, b) {
+  const episodePair = a.lerobot || b.lerobot;
+  const ids = episodePair
+    ? [a.lerobot?.episode ?? "", b.lerobot?.episode ?? ""]
+    : [];
+  const provenanceKeys = r.frames
+    ? ["dataset", "task", "camera"]
+    : ["dataset", "task"];
+  const provenanceHeader = episodePair
+    ? "," + provenanceKeys.flatMap((k) => [k + "_a", k + "_b"]).join(",")
+    : "";
+  const provenance = episodePair
+    ? "," +
+      Papa.unparse(
+        [
+          provenanceKeys.flatMap((k) => [
+            a.lerobot?.[k] ?? "",
+            b.lerobot?.[k] ?? "",
+          ]),
+        ],
+        { escapeFormulae: true },
+      )
+    : "";
   if (r.frames) {
     const { width, height, rate } = r.frames;
     const lines = [
-      "aligned_s,video_a_s,video_b_s,frame_rgb_mae_percent,threshold_percent,grid_width_px,grid_height_px,requested_hz",
+      "aligned_s,video_a_s,video_b_s,frame_rgb_mae_percent,threshold_percent,grid_width_px,grid_height_px,requested_hz" +
+        (episodePair
+          ? ",episode_a,episode_b,shard_video_a_s,shard_video_b_s"
+          : "") +
+        provenanceHeader,
     ];
     for (let i = 0; i < r.times.length; i++) {
       const at = r.times[i];
@@ -173,19 +231,38 @@ function csv(r, a, b) {
           width,
           height,
           rate,
-        ].join(","),
+          ...ids,
+          ...(episodePair
+            ? [
+                a.videoWindow
+                  ? sourceVideoTime(at + r.anchorA, a.videoWindow).toFixed(9)
+                  : "",
+                b.videoWindow
+                  ? sourceVideoTime(at + r.anchorB, b.videoWindow).toFixed(9)
+                  : "",
+              ]
+            : []),
+        ].join(",") + provenance,
       );
     }
     return new Blob(["\uFEFF", lines.join("\r\n"), "\r\n"], {
       type: "text/csv;charset=utf-8",
     });
   }
+  const feature = r.signal
+    ? '"' +
+      (r.signal.feature + "[" + r.signal.index + "]_diff_native").replaceAll(
+        '"',
+        '""',
+      ) +
+      '"'
+    : r.key + "_diff_" + { mm: "mm", pp: "pp", "°": "deg" }[r.unit];
   const lines = [
     "aligned_s,run_a_s,run_b_s,source_a_s,source_b_s," +
-      r.key +
-      "_diff_" +
-      { mm: "mm", pp: "pp", "°": "deg" }[r.unit] +
-      ",valid,connected_to_previous",
+      feature +
+      ",valid,connected_to_previous" +
+      (episodePair ? ",episode_a,episode_b" : "") +
+      provenanceHeader,
   ];
   for (let i = 0; i < r.times.length; i++) {
     const at = r.times[i],
@@ -202,7 +279,8 @@ function csv(r, a, b) {
         valid ? r.values[i].toPrecision(12) : "",
         valid ? 1 : 0,
         r.connected[i],
-      ].join(","),
+        ...ids,
+      ].join(",") + provenance,
     );
   }
   return new Blob(["\uFEFF", lines.join("\r\n"), "\r\n"], {

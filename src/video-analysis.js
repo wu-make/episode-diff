@@ -5,6 +5,7 @@ import {
   frameSummary,
 } from "./frame-math.js";
 import { t } from "./ui.js";
+import { sourceVideoTime } from "./media-time.js";
 
 function waitForMedia(video, ready, action, signal) {
   return new Promise((resolve, reject) => {
@@ -69,7 +70,7 @@ function closeVideo(video) {
   video.load();
   video.remove();
 }
-async function readVideo(src, signal) {
+async function readVideo(src, signal, window) {
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
@@ -113,7 +114,20 @@ async function readVideo(src, signal) {
           "The video must have a positive, finite duration.",
         ),
       );
-    await seek(video, 0, signal);
+    if (
+      window &&
+      (window.start < 0 ||
+        window.start >= video.duration ||
+        window.end <= window.start ||
+        window.end > video.duration + 0.05)
+    )
+      throw new Error(
+        t(
+          "相机片段超出视频时长，请核对所选分片。",
+          "The selected camera segment extends outside its video shard.",
+        ),
+      );
+    await seek(video, sourceVideoTime(0, window), signal);
     return video;
   } catch (error) {
     closeVideo(video);
@@ -136,15 +150,17 @@ function seek(video, time, signal) {
     signal,
   );
 }
-export async function inspectVideo(blob) {
+export async function inspectVideo(blob, window) {
   const url = URL.createObjectURL(blob);
   let video;
   try {
-    video = await readVideo(url);
+    video = await readVideo(url, undefined, window);
     return {
       width: video.videoWidth,
       height: video.videoHeight,
-      duration: video.duration,
+      duration: window
+        ? Math.min(window.end, video.duration) - window.start
+        : video.duration,
     };
   } finally {
     if (video) closeVideo(video);
@@ -157,7 +173,7 @@ function canvasFor(width, height) {
   canvas.height = height;
   return canvas;
 }
-async function checkPixelAccess(video, signal) {
+async function checkPixelAccess(video, signal, window) {
   const ctx = canvasFor(32, 24).getContext("2d", { willReadFrequently: true });
   const paints = (colour, marker, operation) => {
     ctx.globalCompositeOperation = "source-over";
@@ -186,7 +202,7 @@ async function checkPixelAccess(video, signal) {
     await new Promise((resolve) => setTimeout(resolve, 60));
     if (attempt === 2) {
       video.pause();
-      await seek(video, 0, signal);
+      await seek(video, sourceVideoTime(0, window), signal);
     }
   }
   throw new Error(
@@ -216,20 +232,26 @@ export async function compareVideos(
   const opened = [];
   try {
     // A second open can fail after the first decoder was acquired.
-    for (const { src, alternative } of sources) {
+    for (const { src, alternative, window } of sources) {
       try {
-        opened.push(await readVideo(src, signal));
+        opened.push(await readVideo(src, signal, window));
       } catch (error) {
         if (!alternative || signal.aborted) throw error;
-        opened.push(await readVideo(alternative, signal));
+        opened.push(await readVideo(alternative, signal, window));
       }
     }
-    const inputs = opened.map((v) => ({
+    const inputs = opened.map((v, i) => ({
       width: v.videoWidth,
       height: v.videoHeight,
-      duration: v.duration,
+      duration: sources[i].window
+        ? Math.min(v.duration, sources[i].window.end) - sources[i].window.start
+        : v.duration,
     }));
-    await Promise.all(opened.map((video) => checkPixelAccess(video, signal)));
+    await Promise.all(
+      opened.map((video, i) =>
+        checkPixelAccess(video, signal, sources[i].window),
+      ),
+    );
     if (
       [anchorA, anchorB].some(
         (t, i) => !Number.isFinite(t) || t < 0 || t > inputs[i].duration,
@@ -272,7 +294,11 @@ export async function compareVideos(
         opened.map(async (video, side) => {
           const clipTime = times[i] + (side === 0 ? anchorA : anchorB);
           try {
-            await seek(video, clipTime, signal);
+            await seek(
+              video,
+              sourceVideoTime(clipTime, sources[side].window),
+              signal,
+            );
           } catch (error) {
             if (signal.aborted) throw error;
             throw new Error(

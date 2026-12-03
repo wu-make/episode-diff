@@ -9,6 +9,8 @@ export const fieldLabels = {
   leftJaw: ["左夹爪开度", "Left gripper opening"],
 };
 export function channelSpec(key) {
+  if (key.startsWith("lr_"))
+    return { width: 1, factor: 1, unit: "native", limit: 1 };
   if (key.endsWith("Tip"))
     return { width: 3, factor: 1000, unit: "mm", limit: 10 };
   if (key.endsWith("Jaw"))
@@ -111,7 +113,7 @@ export function validateMapping(map, headers) {
       "Choose an XYZ triplet or a gripper-opening column.",
     );
 }
-function makeBuilder(definitions) {
+export function makeBuilder(definitions) {
   const data = Object.fromEntries(definitions.map((k) => [k, []]));
   const times = [],
     breaks = [],

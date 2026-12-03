@@ -19,6 +19,7 @@ import { createImporter, createExporter } from "./dialogs.js";
 import { drawPlot, edges, mapX, chartLabel } from "./plot.js";
 import { createPathView } from "./path-view.js";
 import { FRAME_KEY, frameTimes } from "./frame-math.js";
+import { sourceVideoTime } from "./media-time.js";
 
 for (const n of document.querySelectorAll("[data-icon]"))
   n.innerHTML = icon(n.dataset.icon);
@@ -103,7 +104,11 @@ function mediaPosition(side, force) {
     v.src = m.src;
     v.load();
   }
-  const end = Number.isFinite(v.duration) ? v.duration : Infinity;
+  const end = m.window
+    ? m.window.end - m.window.start
+    : Number.isFinite(v.duration)
+      ? v.duration
+      : Infinity;
   let note = "";
   if (!m.src) note = t("仅轨迹 · 未附视频", "Trajectory only · No video");
   else if (m.failed)
@@ -118,7 +123,9 @@ function mediaPosition(side, force) {
         );
   else if (time > end + 0.04)
     note = t("已超出这段视频的时长", "Beyond this video’s duration");
-  const target = Math.min(time, Math.max(0, end - 0.001));
+  const target = m.window
+    ? sourceVideoTime(time, m.window)
+    : Math.min(time, Math.max(0, end - 0.001));
   const distance = Math.abs(v.currentTime - target);
   const sameSeek =
     m.lastSeek !== undefined && Math.abs(m.lastSeek - target) < 0.001;
@@ -144,6 +151,7 @@ function mediaPosition(side, force) {
     if (!v.paused) v.pause();
     return;
   }
+  if (m.window && time >= end - 0.001 && !v.paused) v.pause();
   if (
     (force || waitingForVideo || !playing || distance > 0.12) &&
     distance > 0.001 &&
@@ -234,7 +242,8 @@ function tick(now) {
         !m.failed &&
         !(
           Number.isFinite(v.duration) &&
-          current + offsets[s] > v.duration + 0.04
+          current + offsets[s] >
+            (m.window ? m.window.end - m.window.start : v.duration) + 0.04
         )
       );
     });
@@ -363,6 +372,7 @@ function mount(side, run) {
       (preferAlternate ? run.alternateVideo : run.videoURL) ||
       "",
     alternative: preferAlternate ? run.videoURL : run.alternateVideo,
+    window: run.videoWindow,
     deferred: run.posterTime !== undefined,
     posterTime: run.posterTime,
     loading: Boolean(run.blobUrl),
@@ -398,7 +408,10 @@ function mount(side, run) {
   v.removeAttribute("poster");
   if (m.deferred) v.poster = rootPath + "examples/" + side + "-peak.webp";
   v.preload = m.deferred ? "none" : "auto";
-  if (m.src && !m.deferred) v.src = m.src;
+  if (m.src && !m.deferred)
+    v.src = m.window
+      ? m.src + "#t=" + m.window.start + "," + m.window.end
+      : m.src;
   else v.removeAttribute("src");
   v.load();
   forget(old);
@@ -458,6 +471,8 @@ function pairedEvents(a, b) {
 }
 function compatible(k) {
   if (!runs.b.channels.includes(k)) return false;
+  if (k.startsWith("lr_"))
+    return runs.a.signals[k].label === runs.b.signals[k].label;
   if (!k.includes("Q")) return true;
   const side = k.startsWith("left") ? "left" : "right",
     n = Number(k.split("Q")[1]);
@@ -493,7 +508,9 @@ function resetSettings(preferDemo = false) {
   const signals = a && b ? a.channels.filter(compatible) : [];
   if (a?.videoInfo && b?.videoInfo) signals.push(FRAME_KEY);
   const prevSignal = $("signal").value;
-  $("signal").replaceChildren(...signals.map((k) => option(k, signalName(k))));
+  $("signal").replaceChildren(
+    ...signals.map((k) => option(k, signalName(k, a.signals?.[k]))),
+  );
   if (signals.includes(prevSignal) && !preferDemo)
     $("signal").value = prevSignal;
   if (signals.length) {
@@ -587,20 +604,25 @@ function changed(resetTime = false, showPoster = false) {
           "比较同一时刻两幅画面的颜色差异，用 RGB 满量程的百分比表示。",
           "Compares the colours of aligned frames as a percentage of the full RGB range.",
         )
-      : key.endsWith("Tip")
+      : key.startsWith("lr_")
         ? t(
-            "看两次操作中，同一末端相距多少毫米。",
-            "Distance between this tip’s two positions, in millimetres.",
+            "按数据集的原始数值计算该分量的绝对差。",
+            "Absolute difference of this component in the dataset’s native units.",
           )
-        : key.endsWith("Jaw")
+        : key.endsWith("Tip")
           ? t(
-              "例如开度从 40% 到 55%，相差 15 个百分点。",
-              "For example, 40% and 55% open differ by 15 percentage points.",
+              "看两次操作中，同一末端相距多少毫米。",
+              "Distance between this tip’s two positions, in millimetres.",
             )
-          : t(
-              "看同一关节在两次操作中相差多少度。",
-              "Difference between the two angles of this joint, in degrees.",
-            );
+          : key.endsWith("Jaw")
+            ? t(
+                "例如开度从 40% 到 55%，相差 15 个百分点。",
+                "For example, 40% and 55% open differ by 15 percentage points.",
+              )
+            : t(
+                "看同一关节在两次操作中相差多少度。",
+                "Difference between the two angles of this joint, in degrees.",
+              );
   const text =
     !runs.a || !runs.b
       ? t("导入 A 和 B 两段录制后即可比较。", "Import both A and B to compare.")
@@ -709,7 +731,7 @@ function showResult(r) {
     r,
     sides.every((side) => !media[side].src || media[side].failed),
   );
-  $("result-signal").textContent = signalName(r.key);
+  $("result-signal").textContent = signalName(r.key, r.signal);
   $("chart-label").textContent = chartLabel(r);
   metric("metric-mean", r.mean, unitName(r.unit));
   metric("metric-peak", r.values[r.peak], unitName(r.unit));
@@ -908,7 +930,58 @@ $("open-export").onclick = () => {
   pause();
   exporter.open();
 };
+let datasetImporter;
+async function openLeRobot(files) {
+  pause();
+  try {
+    const { createLeRobotImporter } = await import("./lerobot-dialog.js");
+    datasetImporter ??= createLeRobotImporter({
+      load: async (selection) => {
+        const run = await request("dataset-read", selection);
+        try {
+          if (run.blob) {
+            const { inspectVideo } = await import("./video-analysis.js");
+            run.videoInfo = await inspectVideo(run.blob, run.videoWindow);
+            run.videoWindow.end =
+              run.videoWindow.start + run.videoInfo.duration;
+            if (!run.count) run.duration = run.videoInfo.duration;
+          }
+          return run;
+        } catch (error) {
+          forget(run);
+          if (run.count)
+            throw new Error(
+              message(error) +
+                " " +
+                t(
+                  "也可选「不读取视频」继续比较数值。",
+                  "You can also select No video to compare numeric data.",
+                ),
+            );
+          throw error;
+        }
+      },
+      discard: forget,
+      apply: (a, b) => {
+        projectVersion++;
+        pause();
+        notice();
+        mount("a", a);
+        mount("b", b);
+        exporter.clear();
+        resetSettings();
+        $("lang-link").target = "_blank";
+        $("lang-link").rel = "noopener";
+        if (!$("analyze").disabled) analyze();
+      },
+    });
+    datasetImporter(files);
+  } catch (error) {
+    notice(message(error));
+  }
+}
 const importer = createImporter({
+  openLeRobot,
   load: async (files, options) => {
     const info = await request("import", { files, options });
     if (info.blob) {
@@ -1046,3 +1119,4 @@ $("load-demo").onclick = () => {
   demo();
 };
 demo(initialExample);
+if (query.get("import") === "lerobot") openLeRobot();
