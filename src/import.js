@@ -47,16 +47,13 @@ async function openEntries(entries, { mapping, name, source }) {
       fail("清单需要是 JSON 对象。", "The manifest must be a JSON object.");
   }
   const trajectory = unique(entries, isTrack, "CSV / JSONL");
-  if (!trajectory)
-    fail(
-      "请选择一份 CSV 或 MIRA trajectory.jsonl，可同时选择视频。",
-      "Select a CSV or MIRA trajectory.jsonl. You can include a video.",
-    );
   const video = unique(entries, isVideo, "video");
-  checkSize(trajectory.size, trackLimit, trajectory.name);
+  if (!trajectory && !video)
+    fail("请选择轨迹文件或一段视频。", "Choose a trajectory or a video.");
+  if (trajectory) checkSize(trajectory.size, trackLimit, trajectory.name);
   if (video) checkSize(video.size, videoLimit, video.name);
-  const mira = /\.jsonl$/i.test(trajectory.name);
-  if (meta.schema && !mira)
+  const mira = trajectory && /\.jsonl$/i.test(trajectory.name);
+  if (meta.schema && trajectory && !mira)
     fail(
       "MIRA 清单需与对应的 JSONL 一起导入。",
       "Pair a MIRA manifest with its matching JSONL trajectory.",
@@ -76,9 +73,13 @@ async function openEntries(entries, { mapping, name, source }) {
         "File size does not match the manifest for " + item.name + ".",
       );
   }
-  const text = await (await trajectory.read("text/plain")).text();
-  const run = mira ? parseMira(text, meta) : parseCSV(text, mapping);
+  let run = null;
+  if (trajectory) {
+    const text = await (await trajectory.read("text/plain")).text();
+    run = mira ? parseMira(text, meta) : parseCSV(text, mapping);
+  }
   const blob = video ? await video.read(videoType(video.name)) : null;
+  const primary = trajectory || video;
   return {
     run,
     blob,
@@ -86,11 +87,20 @@ async function openEntries(entries, { mapping, name, source }) {
       name:
         name?.trim().slice(0, 120) ||
         meta.case_id ||
-        trajectory.name.replace(/\.[^.]+$/, ""),
-      source: [source || trajectory.name, video && !source ? video.name : ""]
+        primary.name.replace(/\.[^.]+$/, ""),
+      source: [
+        source || primary.name,
+        trajectory && video && !source ? video.name : "",
+      ]
         .filter(Boolean)
         .join(" + "),
-      format: mira ? meta.schema || "MIRA JSONL" : "CSV",
+      format: mira
+        ? meta.schema || "MIRA JSONL"
+        : trajectory
+          ? /\.tsv$/i.test(trajectory.name)
+            ? "TSV"
+            : "CSV"
+          : video.name.split(".").at(-1).toUpperCase(),
       videoName: video?.name || "",
       missingVideo: !!meta.video?.file && !video,
       interrupted: meta.status === "interrupted",

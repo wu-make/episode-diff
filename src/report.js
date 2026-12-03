@@ -61,6 +61,57 @@ function fields(r, a, b, anchor) {
         ")",
     ],
   ];
+  if (r.frames) {
+    const { inputs, width, height, crops, rate } = r.frames;
+    const videoLabel = (input, i) =>
+      (i ? "B " : "A ") +
+      input.width +
+      " × " +
+      input.height +
+      " px / " +
+      seconds(input.duration);
+    setup[2] = [
+      t("输入视频", "Input videos"),
+      inputs.map(videoLabel).join(" · "),
+    ];
+    setup.push([
+      t("画面取样", "Frame sampling"),
+      rate +
+        " Hz " +
+        t("目标频率", "requested") +
+        " · " +
+        r.valid +
+        t(" 对画面", " frame pairs") +
+        " · " +
+        width +
+        " × " +
+        height +
+        " px",
+    ]);
+    setup.push([
+      t("取样范围（原图像素）", "Crop in source pixels"),
+      crops
+        .map(
+          (c, i) =>
+            (i ? "B" : "A") +
+            " x=" +
+            f(c.x, 2) +
+            ", y=0, " +
+            f(c.width, 2) +
+            " × " +
+            c.height,
+        )
+        .join(" · "),
+    ]);
+    return {
+      setup,
+      results,
+      method: t(
+        "两路画面按共同宽高比居中裁切并等比缩放。对 8 位 sRGB 三通道取逐像素绝对差，平均后除以 255，换算为百分比。均值按实际采样间隔作梯形加权，峰值和阈值在采到的画面中查找。画面变化也可能来自光照、相机或背景。采样间隔内的短暂变化可能漏掉。",
+        "Centre-crop to a shared aspect ratio and resize both frames. Average absolute differences across pixels and 8-bit sRGB channels, divide by 255 and convert to percent. The mean uses trapezoidal time weights. Peaks and thresholds refer to sampled frames. Lighting, camera and background changes also affect the score. Brief changes between samples may be missed.",
+      ),
+    };
+  }
   const method = t(
     "在共同时间范围内线性插值，以有效时长对偏差做梯形积分。缺值、已记录的跳帧和超过三倍中位采样间隔的区间从积分中排除。",
     "Linear interpolation on the union of timestamps in the overlap. The mean uses trapezoidal integration over valid time. Missing values, recorded discontinuities and gaps above three median sample intervals are excluded.",
@@ -102,6 +153,30 @@ function fields(r, a, b, anchor) {
   };
 }
 function csv(r, a, b) {
+  if (r.frames) {
+    const { width, height, rate } = r.frames;
+    const lines = [
+      "aligned_s,video_a_s,video_b_s,frame_rgb_mae_percent,threshold_percent,grid_width_px,grid_height_px,requested_hz",
+    ];
+    for (let i = 0; i < r.times.length; i++) {
+      const at = r.times[i];
+      lines.push(
+        [
+          at.toFixed(9),
+          (at + r.anchorA).toFixed(9),
+          (at + r.anchorB).toFixed(9),
+          r.values[i].toPrecision(12),
+          r.limit,
+          width,
+          height,
+          rate,
+        ].join(","),
+      );
+    }
+    return new Blob(["\uFEFF", lines.join("\r\n"), "\r\n"], {
+      type: "text/csv;charset=utf-8",
+    });
+  }
   const lines = [
     "aligned_s,run_a_s,run_b_s,source_a_s,source_b_s," +
       r.key +
@@ -145,7 +220,7 @@ function html(doc) {
     [
       `<!doctype html><html lang="${en ? "en" : "zh-CN"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(doc.title)}</title><style>
 *{box-sizing:border-box}body{max-width:850px;margin:32px auto;padding:0 24px 28px;color:#172d24;font:16px/1.5 system-ui,sans-serif}h1{font-size:30px}h2{font-size:19px;margin:22px 0 6px}p{margin:8px 0}.date,figcaption{color:#51635a;font-size:14px}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{padding:6px 9px;text-align:left;border-bottom:1px solid #d9e1db;overflow-wrap:anywhere}th{width:34%;background:#f0f4f0}figure{margin:10px 0;break-inside:avoid}img{width:100%;height:auto}.notes{white-space:pre-wrap;overflow-wrap:anywhere}@media print{body{max-width:none;margin:0;font-size:11pt}h1{font-size:19pt}h2{font-size:13pt}tr{break-inside:avoid}@page{margin:18mm}}
-</style></head><body><h1>${esc(doc.title)}</h1><p class="date">Episode Diff · ${esc(doc.date)}</p><h2>${t("录制与设置", "Recordings and settings")}</h2>${rows(doc.setup)}<h2>${t("比较结果", "Comparison results")}</h2>${rows(doc.results)}<figure><img src="${doc.image}" alt="${esc(doc.caption)}"><figcaption>${esc(doc.caption)}</figcaption></figure><p>${esc(doc.method)}</p>${doc.notes ? "<h2>" + t("实验备注", "Observations") + '</h2><p class="notes">' + esc(doc.notes) + "</p>" : ""}</body></html>`,
+</style></head><body><h1>${esc(doc.title)}</h1><p class="date">RoboRun Diff · ${esc(doc.date)}</p><h2>${t("录制与设置", "Recordings and settings")}</h2>${rows(doc.setup)}<h2>${t("比较结果", "Comparison results")}</h2>${rows(doc.results)}<figure><img src="${doc.image}" alt="${esc(doc.caption)}"><figcaption>${esc(doc.caption)}</figcaption></figure><p>${esc(doc.method)}</p>${doc.notes ? "<h2>" + t("实验备注", "Observations") + '</h2><p class="notes">' + esc(doc.notes) + "</p>" : ""}</body></html>`,
     ],
     { type: "text/html;charset=utf-8" },
   );
@@ -220,7 +295,7 @@ async function word(doc) {
       heading: HeadingLevel.TITLE,
       spacing: { after: 60 },
     }),
-    p("Episode Diff · " + doc.date),
+    p("RoboRun Diff · " + doc.date),
     h(t("录制与设置", "Recordings and settings")),
     table(doc.setup),
     h(t("比较结果", "Comparison results")),
@@ -255,7 +330,7 @@ async function word(doc) {
     cs: "Times New Roman",
   };
   const file = new Document({
-    creator: "Episode Diff",
+    creator: "RoboRun Diff",
     title: doc.title,
     styles: {
       default: {
@@ -289,7 +364,7 @@ export async function buildReport(format, r, a, b, anchor, notes, plane) {
         String(n).padStart(2, "0"),
       ),
     ].join("-"),
-    name = "episode-diff-" + r.key + "-" + date + "." + format;
+    name = "roborun-diff-" + r.key + "-" + date + "." + format;
   if (format === "csv") return { blob: csv(r, a, b), name };
   const doc = {
     ...fields(r, a, b, anchor),
@@ -297,7 +372,7 @@ export async function buildReport(format, r, a, b, anchor, notes, plane) {
     date: now.toLocaleString(en ? "en-GB" : "zh-CN"),
     notes: notes.trim(),
     image: reportChart(r, plane),
-    imageHeight: plane ? 150 : 135,
+    imageHeight: r.frames ? 274 : plane ? 150 : 135,
     caption:
       chartLabel(r) +
       " · " +
@@ -306,6 +381,11 @@ export async function buildReport(format, r, a, b, anchor, notes, plane) {
         "Horizontal axis is time in seconds relative to the anchor.",
       ),
   };
+  if (r.frames)
+    doc.caption += t(
+      " 下排依次是峰值时刻的 A、B 和像素绝对差图，亮处差异更大。",
+      " The lower row shows peak frames A and B and their absolute-difference map. Brighter means a larger difference.",
+    );
   if (plane)
     doc.caption +=
       t(" 右图为 ", " The right panel shows the ") +

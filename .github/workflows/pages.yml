@@ -7,6 +7,21 @@ on:
 permissions:
   contents: read
 jobs:
+  webkit:
+    name: Check WebKit on macOS
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install webkit
+      - run: npm run test:browser
+        env:
+          EPISODE_BROWSER: webkit
   build:
     runs-on: ubuntu-latest
     steps:
@@ -26,7 +41,7 @@ jobs:
           path: dist
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: [build, webkit]
     runs-on: ubuntu-latest
     permissions:
       pages: write

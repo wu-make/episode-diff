@@ -29,7 +29,7 @@ export function createImporter({ apply, discard, load }) {
     t("导入录制", "Import a recording"),
     `
   <div class="seg" role="group" aria-label="${t("目标录制", "Destination run")}"><button id="pick-a">A · ${t("参考录制", "Reference")}</button><button id="pick-b">B · ${t("对照录制", "Comparison")}</button></div>
-  <div class="drop" id="drop"><strong>${t("把这一段的文件拖到这里", "Drop the files for one recording here")}</strong><p class="small">${t("MIRA ZIP，或 CSV / JSONL 和对应视频", "MIRA ZIP, or CSV / JSONL with its optional video")}</p><div class="drop-actions"><button class="button" id="choose-files">${icon("file", 15)}${t("选择文件", "Choose files")}</button><button class="button" id="choose-folder">${icon("folder", 15)}${t("选择文件夹", "Choose folder")}</button></div></div>
+  <div class="drop" id="drop"><strong>${t("把这一段的文件拖到这里", "Drop the files for one recording here")}</strong><p class="small">${t("一段视频、一份轨迹，或同一次实验的轨迹和视频。也可选 MIRA ZIP。", "A video, a trajectory, or both from this run. MIRA ZIP is also supported.")}</p><div class="drop-actions"><button class="button" id="choose-files">${icon("file", 15)}${t("选择文件", "Choose files")}</button><button class="button" id="choose-folder">${icon("folder", 15)}${t("选择文件夹", "Choose folder")}</button></div></div>
   <input type="file" id="file-input" accept=".zip,.csv,.tsv,.jsonl,.json,.mp4,.webm,.m4v,.mov" multiple hidden><input type="file" id="folder-input" webkitdirectory multiple hidden>
   <ul class="file-list" id="files"></ul><label class="field-label" for="run-name">${t("录制名称（可选）", "Run name (optional)")}</label><input class="field-input" id="run-name" maxlength="120" placeholder="${t("例如，交接实验第二次", "For example, handoff trial 2")}"><details class="mapping" id="mapping" hidden><summary>${t("CSV 列与单位", "CSV columns and units")}</summary><div id="mapping-controls"></div></details>
   <p class="small" style="margin-top:12px">${t("文件仅在本机读取。", "Files are read on this device.")} <a target="_blank" rel="noopener" href="./guide/">${t("查看格式", "File formats")}</a> · <a href="${rootPath}examples/a.csv" download>${t("示例 CSV", "Sample CSV")}</a></p>`,
@@ -38,6 +38,7 @@ export function createImporter({ apply, discard, load }) {
   let files = [],
     side = "a",
     headers = [],
+    readingHeaders = false,
     version = 0,
     operation = 0,
     busy = false;
@@ -46,7 +47,7 @@ export function createImporter({ apply, discard, load }) {
   function buttons() {
     $("pick-a").setAttribute("aria-pressed", side === "a");
     $("pick-b").setAttribute("aria-pressed", side === "b");
-    $("use-run").disabled = !files.length || busy;
+    $("use-run").disabled = !files.length || busy || readingHeaders;
     for (const id of [
       "pick-a",
       "pick-b",
@@ -182,6 +183,7 @@ export function createImporter({ apply, discard, load }) {
       }),
     );
     const csv = files.filter((f) => /\.(csv|tsv)$/i.test(f.name));
+    readingHeaders = csv.length === 1;
     buttons();
     if (csv.length === 1) {
       try {
@@ -191,6 +193,11 @@ export function createImporter({ apply, discard, load }) {
         renderMapping();
       } catch (e) {
         if (turn === version) error.textContent = message(e);
+      } finally {
+        if (turn === version) {
+          readingHeaders = false;
+          buttons();
+        }
       }
     }
   }

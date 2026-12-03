@@ -10,18 +10,18 @@ self.onmessage = async ({ data: { id, type, payload } }) => {
         payload.files,
         payload.options,
       );
-      runs.set(id, run);
+      if (run) runs.set(id, run);
       output = {
         ...info,
         id,
         blob,
-        channels: Object.keys(run.series),
-        events: run.events,
-        times: run.times,
-        duration: run.duration,
-        count: run.count,
-        gaps: run.gaps,
-        origin: run.origin,
+        channels: Object.keys(run?.series || {}),
+        events: run?.events || [],
+        times: run?.times || [],
+        duration: run?.duration ?? 0,
+        count: run?.count ?? 0,
+        gaps: run?.gaps ?? 0,
+        origin: run?.origin ?? 0,
       };
     } else if (type === "compare") {
       output = compare(

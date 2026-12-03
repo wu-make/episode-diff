@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Compare two robot demonstrations at the same event using synchronized video and telemetry.",
+  "description": "RoboRun Diff compares robot trajectories or video frames at the same event and exports local reports.",
   "license": "MIT",
   "scripts": {
     "dev": "vite --host 127.0.0.1",

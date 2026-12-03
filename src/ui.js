@@ -26,6 +26,7 @@ export function eventName(name) {
 }
 export const signalName = (k) =>
   ({
+    frameRGB: t("视频画面差异", "Video frame difference"),
     rightTip: t("右侧末端位置", "Right tool tip"),
     leftTip: t("左侧末端位置", "Left tool tip"),
     rightJaw: t("右夹爪开度", "Right gripper opening"),

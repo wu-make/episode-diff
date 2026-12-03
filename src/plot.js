@@ -147,6 +147,31 @@ export function drawPlot(canvas, r, width, height, scale = 1) {
 }
 export function reportChart(result, plane) {
   const canvas = document.createElement("canvas");
+  if (result.frames) {
+    const timeline = document.createElement("canvas");
+    drawPlot(timeline, result, 710, 160, 2);
+    canvas.width = 1420;
+    canvas.height = 648;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(2, 2);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 710, 324);
+    ctx.drawImage(timeline, 0, 0, 710, 160);
+    const labels = ["A", "B", t("像素差异", "Pixel difference")];
+    result.frames.peakImages.forEach((img, i) => {
+      const x = 6 + i * 234,
+        scale = Math.min(230 / img.width, 132 / img.height);
+      ctx.fillStyle = "#253b31";
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.fillText(labels[i], x, 180);
+      ctx.fillStyle = "#141a17";
+      ctx.fillRect(x, 186, 230, 132);
+      const w = img.width * scale,
+        h = img.height * scale;
+      ctx.drawImage(img, x + (230 - w) / 2, 186 + (132 - h) / 2, w, h);
+    });
+    return canvas.toDataURL("image/png");
+  }
   if (plane && result.path) {
     const timeline = document.createElement("canvas"),
       path = document.createElement("canvas");
@@ -163,6 +188,8 @@ export function reportChart(result, plane) {
   return canvas.toDataURL("image/png");
 }
 export function chartLabel(result) {
+  if (result.frames)
+    return t("画面平均 RGB 差（%）", "Mean RGB frame difference (%)");
   return (
     (result.key.endsWith("Tip")
       ? t("末端距离", "Tool-tip distance")

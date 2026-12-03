@@ -18,6 +18,7 @@ import {
 import { createImporter, createExporter } from "./dialogs.js";
 import { drawPlot, edges, mapX, chartLabel } from "./plot.js";
 import { createPathView } from "./path-view.js";
+import { FRAME_KEY, frameTimes } from "./frame-math.js";
 
 for (const n of document.querySelectorAll("[data-icon]"))
   n.innerHTML = icon(n.dataset.icon);
@@ -35,8 +36,16 @@ let playing = false,
   analysisVersion = 0,
   projectVersion = 0,
   drawnSize = 0;
+let frameJob = null,
+  paintFrame,
+  mapIndex = -1;
 const videos = { a: $("video-a"), b: $("video-b") },
   media = { a: {}, b: {} };
+const frameMode = () => $("signal").value === FRAME_KEY;
+const durationFor = (side) =>
+  (frameMode() && runs[side]?.videoInfo?.duration) || runs[side]?.duration || 0;
+const specFor = (key) =>
+  key === FRAME_KEY ? { unit: "%", limit: 2 } : channelSpec(key);
 const paths = createPathView((time) => {
   pause();
   setTime(time, true);
@@ -61,7 +70,10 @@ function mediaPosition(side, force) {
     v = videos[side],
     m = media[side];
   if (!r) return;
-  const time = Math.max(0, Math.min(r.duration, current + offsets[side]));
+  const time = Math.max(
+    0,
+    Math.min(durationFor(side), current + offsets[side]),
+  );
   $("time-" + side).textContent = timecode(time);
   if (m.deferred && (playing || Math.abs(time - m.posterTime) > 1e-6)) {
     m.deferred = false;
@@ -75,10 +87,15 @@ function mediaPosition(side, force) {
   let note = "";
   if (!m.src) note = t("仅轨迹 · 未附视频", "Trajectory only · No video");
   else if (m.failed)
-    note = t(
-      "此视频无法解码，轨迹仍可分析。",
-      "Video unavailable. Telemetry is ready.",
-    );
+    note = r.count
+      ? t(
+          "此视频无法解码，轨迹仍可分析。",
+          "Video unavailable. Telemetry is ready.",
+        )
+      : t(
+          "视频无法读取，请重新导入。",
+          "Video unavailable. Import a playable file.",
+        );
   else if (time > end + 0.04)
     note = t("已超出这段视频的时长", "Beyond this video’s duration");
   const target = Math.min(time, Math.max(0, end - 0.001));
@@ -156,6 +173,13 @@ function cursor() {
         " " +
         unitName(r.unit)
       : t("此处无有效采样", "No valid sample here");
+  if (r.frames && sample >= 0 && sample !== mapIndex) {
+    mapIndex = sample;
+    const v = r.frames;
+    paintFrame($("frame-map"), v.maps[sample], v.width, v.height);
+    $("frame-readout").textContent =
+      seconds(r.times[sample]) + "  ·  " + f(r.values[sample]) + "%";
+  }
 }
 function setTime(value, force = false) {
   current = Math.max(range.start, Math.min(range.end, value));
@@ -236,9 +260,24 @@ $("go-zero").onclick = () => {
   pause();
   setTime(0, true);
 };
+$("go-frame").onclick = () => {
+  if (result?.frames && mapIndex >= 0) seekMarker(mapIndex);
+};
+$("cancel-frames").onclick = () => frameJob?.abort();
 function step(dir) {
   if ($("play").disabled) return;
   pause();
+  if (frameMode()) {
+    const grid =
+      result?.times ||
+      frameTimes(range.start, range.end, Number($("frame-rate").value));
+    const index =
+      dir > 0
+        ? lowerBound(grid, current + 1e-8)
+        : lowerBound(grid, current - 1e-8) - 1;
+    setTime(grid[Math.max(0, Math.min(grid.length - 1, index))], true);
+    return;
+  }
   let next = dir > 0 ? range.end : range.start;
   for (const s of sides) {
     const times = runs[s].times,
@@ -344,7 +383,12 @@ function mount(side, run) {
     : run.format;
   $("source-" + side).title = run.source;
   $("info-" + side).textContent =
-    run.count + " " + t("点", "pts") + " · " + f(run.duration, 2) + " s";
+    (run.count
+      ? run.count + " " + t("点", "pts")
+      : run.videoInfo.width + " × " + run.videoInfo.height) +
+    " · " +
+    f(run.duration, 2) +
+    " s";
   if (m.deferred) {
     $("time-" + side).textContent = timecode(m.posterTime);
     $("media-note-" + side).hidden = true;
@@ -411,15 +455,14 @@ function resetSettings(preferDemo = false) {
     $("manual-" + s).max = runs[s] ? String(runs[s].duration) : "0";
   }
   const signals = a && b ? a.channels.filter(compatible) : [];
+  if (a?.videoInfo && b?.videoInfo) signals.push(FRAME_KEY);
   const prevSignal = $("signal").value;
   $("signal").replaceChildren(...signals.map((k) => option(k, signalName(k))));
   if (signals.includes(prevSignal) && !preferDemo)
     $("signal").value = prevSignal;
   if (signals.length) {
-    $("threshold").value = String(channelSpec($("signal").value).limit);
-    $("threshold-unit").textContent = unitName(
-      channelSpec($("signal").value).unit,
-    );
+    $("threshold").value = String(specFor($("signal").value).limit);
+    $("threshold-unit").textContent = unitName(specFor($("signal").value).unit);
   }
   changed(true, preferDemo);
 }
@@ -428,10 +471,11 @@ function tracker(auto, showPoster) {
     b = runs.b,
     isManual = $("anchor").value === "manual";
   $("manual").hidden = !isManual;
+  for (const s of sides) $("manual-" + s).max = String(durationFor(s));
   if (isManual)
     for (const s of sides) {
       const slider = $("scrub-anchor-" + s);
-      slider.max = String(runs[s]?.duration || 0);
+      slider.max = String(durationFor(s));
       slider.value = String($("manual-" + s).valueAsNumber || 0);
     }
   if (!a || !b) {
@@ -444,7 +488,7 @@ function tracker(auto, showPoster) {
   if (
     !at ||
     !sides.every(
-      (s) => Number.isFinite(at[s]) && at[s] >= 0 && at[s] <= runs[s].duration,
+      (s) => Number.isFinite(at[s]) && at[s] >= 0 && at[s] <= durationFor(s),
     )
   ) {
     range = { start: 0, end: 0 };
@@ -455,7 +499,12 @@ function tracker(auto, showPoster) {
     return false;
   }
   offsets = { a: at.a, b: at.b };
-  range = overlap(a, b, at.a, at.b);
+  range = overlap(
+    { duration: durationFor("a") },
+    { duration: durationFor("b") },
+    at.a,
+    at.b,
+  );
   $("anchor-note").textContent =
     "A " +
     seconds(at.a) +
@@ -476,6 +525,12 @@ function tracker(auto, showPoster) {
 }
 function changed(resetTime = false, showPoster = false) {
   pause();
+  frameJob?.abort();
+  frameJob = null;
+  $("cancel-frames").hidden = true;
+  $("frame-options").hidden = !frameMode();
+  $("frame-panel").hidden = true;
+  mapIndex = -1;
   result = null;
   paths.set(null);
   analysisVersion++;
@@ -491,20 +546,25 @@ function changed(resetTime = false, showPoster = false) {
         "可选项目来自两段录制共有的数据。",
         "Choices come from data recorded in both runs.",
       )
-    : key.endsWith("Tip")
+    : frameMode()
       ? t(
-          "看两次操作中，同一末端相距多少毫米。",
-          "Distance between this tip’s two positions, in millimetres.",
+          "比较同一时刻两幅画面的颜色差异，用 RGB 满量程的百分比表示。",
+          "Compares the colours of aligned frames as a percentage of the full RGB range.",
         )
-      : key.endsWith("Jaw")
+      : key.endsWith("Tip")
         ? t(
-            "例如开度从 40% 到 55%，相差 15 个百分点。",
-            "For example, 40% and 55% open differ by 15 percentage points.",
+            "看两次操作中，同一末端相距多少毫米。",
+            "Distance between this tip’s two positions, in millimetres.",
           )
-        : t(
-            "看同一关节在两次操作中相差多少度。",
-            "Difference between the two angles of this joint, in degrees.",
-          );
+        : key.endsWith("Jaw")
+          ? t(
+              "例如开度从 40% 到 55%，相差 15 个百分点。",
+              "For example, 40% and 55% open differ by 15 percentage points.",
+            )
+          : t(
+              "看同一关节在两次操作中相差多少度。",
+              "Difference between the two angles of this joint, in degrees.",
+            );
   const text =
     !runs.a || !runs.b
       ? t("导入 A 和 B 两段录制后即可比较。", "Import both A and B to compare.")
@@ -515,11 +575,17 @@ function changed(resetTime = false, showPoster = false) {
           )
         : !key
           ? t(
-              "两段没有共同通道，请检查列映射。",
-              "No common signal. Check the column mappings.",
+              "两段需要各有一段视频，或各有同一项轨迹数据。请检查文件与列映射。",
+              "Both runs need video or a shared telemetry signal. Check the files and column mappings.",
             )
-          : !(Number.isFinite(limit) && limit > 0)
-            ? t("请输入大于零的阈值。", "Enter a positive threshold.")
+          : !(Number.isFinite(limit) && limit > 0) ||
+              (frameMode() && limit > 100)
+            ? frameMode()
+              ? t(
+                  "画面阈值须大于 0 且不超过 100%。",
+                  "Enter a frame threshold above 0 and at most 100%.",
+                )
+              : t("请输入大于零的阈值。", "Enter a positive threshold.")
             : t(
                 "运行分析即可更新下方曲线。",
                 "Run the analysis to update the plot.",
@@ -533,7 +599,12 @@ function changed(resetTime = false, showPoster = false) {
     $("seek").disabled =
       !ok;
   $("zero-tick").hidden = !ok;
-  $("analyze").disabled = !ok || !key || !Number.isFinite(limit) || limit <= 0;
+  $("analyze").disabled =
+    !ok ||
+    !key ||
+    !Number.isFinite(limit) ||
+    limit <= 0 ||
+    (frameMode() && limit > 100);
 }
 $("anchor").onchange = () => changed(true);
 for (const s of sides) {
@@ -561,11 +632,12 @@ for (const s of sides) {
   field.oninput = () => changed(true);
 }
 $("signal").onchange = () => {
-  const spec = channelSpec($("signal").value);
+  const spec = specFor($("signal").value);
   $("threshold").value = spec.limit;
   $("threshold-unit").textContent = unitName(spec.unit);
   changed();
 };
+$("frame-rate").onchange = () => changed();
 $("threshold").oninput = () => changed();
 function metric(id, n, unit, digits = 2) {
   const el = $(id);
@@ -595,6 +667,8 @@ else window.addEventListener("resize", paint);
 function showResult(r) {
   $("result-body").hidden = false;
   $("result-empty").hidden = true;
+  $("frame-panel").hidden = !r.frames;
+  mapIndex = -1;
   paths.set(
     r,
     sides.every((side) => !media[side].src || media[side].failed),
@@ -608,6 +682,30 @@ function showResult(r) {
   else $("metric-first").textContent = t("未达到", "Not reached");
   $("go-first").disabled = r.first < 0;
   const notes = [];
+  if (r.frames) {
+    const { width, height, inputs, crops } = r.frames;
+    const cropped = inputs.some(
+      (v, i) => Math.abs(v.width - crops[i].width) > 0.01,
+    );
+    notes.push(
+      r.valid +
+        t(" 对采样画面，比较尺寸 ", " sampled frame pairs at ") +
+        width +
+        " × " +
+        height +
+        " px. " +
+        (cropped
+          ? t(
+              "宽画面按中心裁到共同宽高比。",
+              "The wider frame was centre-cropped to the shared aspect ratio.",
+            )
+          : t("两路使用完整画幅。", "Both full frames are used.")) +
+        t(
+          " 机位、光照和压缩都会影响数值。",
+          " Camera position, lighting and compression affect this value.",
+        ),
+    );
+  }
   if (r.key.endsWith("Tip"))
     notes.push(
       t(
@@ -668,21 +766,60 @@ async function analyze(focusPeak = false) {
       anchorB: offsets.b,
       limit: $("threshold").valueAsNumber,
     };
-    const r = await request("compare", { a: runs.a.id, b: runs.b.id, config });
+    let r;
+    if (config.key === FRAME_KEY) {
+      pause();
+      const job = new AbortController();
+      frameJob = job;
+      result = null;
+      $("result-empty").hidden = false;
+      $("result-empty").textContent = t(
+        "正在读取两段视频的画面…",
+        "Reading frames from both videos…",
+      );
+      $("result-body").hidden = true;
+      $("cancel-frames").hidden = false;
+      const { compareVideos, paintDifference } = await import(
+        "./video-analysis.js"
+      );
+      if (job.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+      paintFrame = paintDifference;
+      r = await compareVideos(
+        sides.map((s) => media[s]),
+        { ...config, rate: Number($("frame-rate").value) },
+        job.signal,
+        (n, total) => {
+          if (version === analysisVersion)
+            status(t("正在比较画面 ", "Comparing frames ") + n + " / " + total);
+        },
+      );
+    } else r = await request("compare", { a: runs.a.id, b: runs.b.id, config });
     if (version !== analysisVersion) return;
     result = r;
     showResult(r);
-    if (focusPeak) setTime(r.times[r.peak], true);
+    if (focusPeak || r.frames) setTime(r.times[r.peak], true);
   } catch (e) {
     if (version === analysisVersion) {
       result = null;
       $("result-body").hidden = true;
       $("result-empty").hidden = false;
-      $("result-empty").textContent = message(e);
-      status(message(e));
+      const reason =
+        e.name === "AbortError"
+          ? t(
+              "已取消。可以调整设置后重新分析。",
+              "Cancelled. Adjust the settings or run the comparison again.",
+            )
+          : message(e);
+      $("result-empty").textContent = reason;
+      status(reason);
     }
   } finally {
-    if (version === analysisVersion) $("analyze").disabled = false;
+    if (version === analysisVersion) {
+      $("analyze").disabled = false;
+      $("cancel-frames").hidden = true;
+      frameJob?.abort();
+      frameJob = null;
+    }
   }
 }
 $("analyze").onclick = () => analyze();
@@ -736,7 +873,22 @@ $("open-export").onclick = () => {
   exporter.open();
 };
 const importer = createImporter({
-  load: (files, options) => request("import", { files, options }),
+  load: async (files, options) => {
+    const info = await request("import", { files, options });
+    if (info.blob) {
+      try {
+        const { inspectVideo } = await import("./video-analysis.js");
+        info.videoInfo = await inspectVideo(info.blob);
+        if (!info.count) info.duration = info.videoInfo.duration;
+      } catch (error) {
+        if (!info.count) {
+          forget(info);
+          throw error;
+        }
+      }
+    }
+    return info;
+  },
   discard: forget,
   apply: (s, info) => {
     projectVersion++;
@@ -758,7 +910,7 @@ for (const s of sides)
     pause();
     importer(s);
   };
-async function demo() {
+async function demo(showFrames = false) {
   const generation = ++projectVersion;
   $("load-demo").disabled = true;
   notice();
@@ -787,6 +939,7 @@ async function demo() {
       return {
         ...info,
         demo: true,
+        videoInfo: { width: 1120, height: 630, duration: info.count / 24 },
         posterTime: (side === "a" ? 179 : 197) / 24,
         videoURL: rootPath + "examples/" + side + ".mp4",
         alternateVideo: rootPath + "examples/" + side + ".webm",
@@ -805,6 +958,10 @@ async function demo() {
     for (let i = 0; i < 2; i++) mount(sides[i], attempts[i].value);
     exporter.clear();
     resetSettings(true);
+    if (showFrames) {
+      $("signal").value = FRAME_KEY;
+      $("signal").onchange();
+    }
     await analyze(true);
   }
   $("load-demo").disabled = false;
@@ -822,4 +979,4 @@ $("load-demo").onclick = () => {
     return;
   demo();
 };
-demo();
+demo(new URLSearchParams(location.search).get("view") === "video");

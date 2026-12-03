@@ -1,9 +1,10 @@
-# Episode Diff
+# RoboRun Diff (formerly Episode Diff)
 
-> A browser workbench for comparing two robot demonstrations at the same event. CSV and MIRA recordings are processed locally.
+> A local browser workbench for robot trajectory comparison and video frame comparison. Two trajectories or two camera clips are sufficient. Import CSV, TSV, MIRA v1/v2 or supported video and align both trials at one event.
 
 - [Workbench](https://wu-make.github.io/episode-diff/en/): open the simulated handoff or import a pair of trajectories and videos.
-- [File formats and methods](https://wu-make.github.io/episode-diff/en/guide/): units, event anchors, supported signals, gaps and exports.
+- [Video example](https://wu-make.github.io/episode-diff/en/?view=video) compares sampled sRGB frames, shows per-pixel differences and exports the peak frames.
+- [File formats and methods](https://wu-make.github.io/episode-diff/en/guide/): units, anchor times, telemetry interpolation, RGB mean absolute difference, sampling, centre cropping and export formats.
 - [中文工作台](https://wu-make.github.io/episode-diff/) and [中文指南](https://wu-make.github.io/episode-diff/guide/).
 - [Source and README](https://github.com/wu-make/episode-diff): MIT-licensed source, local setup and issue tracker.
 - [Sample telemetry](https://wu-make.github.io/episode-diff/examples/a.csv) and [matching video](https://wu-make.github.io/episode-diff/examples/a.mp4).

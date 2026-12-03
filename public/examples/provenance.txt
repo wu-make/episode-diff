@@ -1,4 +1,4 @@
-Episode Diff sample recordings
+RoboRun Diff sample recordings (originally released as Episode Diff)
 Two grippers transfer a ring between fixtures on the same simulated bench.
 
 A follows a direct path from the handoff to the right fixture. B waits 0.75 s
