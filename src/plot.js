@@ -1,0 +1,156 @@
+import { t, unitName } from "./ui.js";
+export const edges = (width, height) => ({
+  left: 48,
+  right: width - 18,
+  top: 15,
+  bottom: height - 26,
+});
+export const mapX = (r, t, box) =>
+  box.left + ((t - r.start) / (r.end - r.start)) * (box.right - box.left);
+function niceStep(target) {
+  const base = 10 ** Math.floor(Math.log10(target || 1));
+  return ([1, 2, 2.5, 5, 10].find((n) => n * base >= target) || 10) * base;
+}
+export function drawPlot(canvas, r, width, height, scale = 1) {
+  if (width < 80 || height < 60) return;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d"),
+    box = edges(width, height);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  const top = r.values[r.peak],
+    range = Math.max(
+      top * 1.08,
+      r.limit <= Math.max(top * 1.65, 0.01) ? r.limit * 1.08 : 0,
+      0.001,
+    );
+  const step = niceStep(range / 3),
+    yMax = Math.ceil(range / step) * step;
+  const y = (v) => box.bottom - (v / yMax) * (box.bottom - box.top),
+    x = (t) => mapX(r, t, box);
+  ctx.font = '12px "Segoe UI",sans-serif';
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#54645b";
+  ctx.lineWidth = 1;
+  for (let v = 0; v < yMax + step * 0.1; v += step) {
+    ctx.strokeStyle = "#dfe6e1";
+    ctx.beginPath();
+    ctx.moveTo(box.left, y(v));
+    ctx.lineTo(box.right, y(v));
+    ctx.stroke();
+    ctx.fillText(Number(v.toPrecision(4)).toString(), box.left - 7, y(v) + 4);
+  }
+  const n = width < 450 ? 3 : 6;
+  for (let i = 0; i <= n; i++) {
+    const value = r.start + ((r.end - r.start) * i) / n;
+    ctx.textAlign = i === 0 ? "left" : i === n ? "right" : "center";
+    ctx.fillText(Number(value.toFixed(2)) + " s", x(value), height - 7);
+  }
+  if (r.start < 0 && r.end > 0) {
+    ctx.strokeStyle = "#a2b0a6";
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x(0), box.top);
+    ctx.lineTo(x(0), box.bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const line = new Path2D(),
+    fill = new Path2D();
+  let startX = null,
+    lastX = 0,
+    bucket = -1,
+    items = [];
+  const flush = () => {
+    if (!items.length) return;
+    const samples = [items[0], items[1], items[2], items[3]]
+      .filter(Boolean)
+      .sort((a, b) => a.i - b.i);
+    let previous = -1;
+    for (const p of samples) {
+      if (p.i === previous) continue;
+      previous = p.i;
+      if (startX === null) {
+        startX = p.x;
+        line.moveTo(p.x, p.y);
+        fill.moveTo(p.x, box.bottom);
+        fill.lineTo(p.x, p.y);
+      } else {
+        line.lineTo(p.x, p.y);
+        fill.lineTo(p.x, p.y);
+      }
+      lastX = p.x;
+    }
+    items = [];
+  };
+  const close = () => {
+    flush();
+    if (startX !== null) {
+      fill.lineTo(lastX, box.bottom);
+      fill.closePath();
+    }
+    startX = null;
+    bucket = -1;
+  };
+  for (let i = 0; i < r.times.length; i++) {
+    if (!r.connected[i]) close();
+    if (!Number.isFinite(r.values[i])) continue;
+    const p = { i, x: x(r.times[i]), y: y(r.values[i]) },
+      b = Math.floor(p.x);
+    if (b !== bucket) {
+      flush();
+      bucket = b;
+      items = [p, p, p, p];
+    } else {
+      if (p.y < items[1].y) items[1] = p;
+      if (p.y > items[2].y) items[2] = p;
+      items[3] = p;
+    }
+  }
+  close();
+  const gradient = ctx.createLinearGradient(0, box.top, 0, box.bottom);
+  gradient.addColorStop(0, "#6aaf8b48");
+  gradient.addColorStop(1, "#6aaf8b0a");
+  ctx.fillStyle = gradient;
+  ctx.fill(fill);
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = "#22715a";
+  ctx.lineJoin = "round";
+  ctx.stroke(line);
+  if (r.limit <= yMax) {
+    ctx.strokeStyle = "#a96924";
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(box.left, y(r.limit));
+    ctx.lineTo(box.right, y(r.limit));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const px = x(r.times[r.peak]),
+    py = y(top);
+  ctx.beginPath();
+  ctx.arc(px, py, 3.7, 0, 2 * Math.PI);
+  ctx.fillStyle = "#1a6450";
+  ctx.fill();
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+}
+export function reportChart(result) {
+  const canvas = document.createElement("canvas");
+  drawPlot(canvas, result, 710, 160, 2);
+  return canvas.toDataURL("image/png");
+}
+export function chartLabel(result) {
+  return (
+    (result.key.endsWith("Tip")
+      ? t("末端距离", "Tool-tip distance")
+      : t("绝对差值", "Absolute difference")) +
+    " (" +
+    unitName(result.unit) +
+    ")"
+  );
+}

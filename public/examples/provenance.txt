@@ -1,0 +1,43 @@
+Episode Diff sample recordings
+Two grippers transfer a ring between fixtures on the same simulated bench.
+
+A follows a direct path from the handoff to the right fixture. B waits 0.75 s
+before the pickup and makes a lateral correction during the right-hand carry.
+At the midpoint of that correction the ring is 44 mm farther towards the camera
+than the direct path at the same fraction of travel. Both runs place the ring.
+
+Run          Grasp      Handoff    Release    Last sample
+A            2.00 s     5.50 s     8.50 s     10.50 s
+B            2.75 s     6.25 s    10.75 s     12.75 s
+
+The CSV records the centre between the two fingertip inserts for each gripper.
+Positions are in metres in a shared right-handed bench frame. Positive X points
+from pickup to placement, positive Y points up and positive Z points towards the
+camera. The jaw columns run from 0 (closed on the tab) to 1 (fully open).
+Each event marks the frame where the named action completes.
+
+The video and CSV use the same deterministic kinematic state at 24 frames/s.
+Row zero matches video frame zero. The last sample remains on screen for one
+frame. Each JPEG is the opening frame of its recording. The timing, geometry
+and motion were created for Episode Diff and are distributed under the project
+licence. The videos show a scripted simulation.
+
+The WebM versions are VP8 transcodes of the matching MP4, preserving frame
+order and rate. The workbench can select them when MP4 decoding is unavailable.
+
+生成这组样例时，两只夹爪在同一个模拟工作台上传递一个金属环。A 直接送到放置台。
+B 晚 0.75 秒起步，交接后向相机方向绕行，两次都完成了放置。视频帧和 CSV 每行使用
+同一组位置和开度。三维位置的单位是米，时间的单位是秒。
+
+Reproducing the files
+
+Use Python 3.10+, Chrome or Chromium, FFmpeg with libx264, Three.js 0.180.0,
+Pillow and websocket-client. In a working directory, install the dependencies
+and run the generator with the paths to your Three.js package and Chrome binary.
+
+  npm install three@0.180.0
+  python -m pip install Pillow websocket-client
+  python source/render.py --three ./node_modules/three --chrome /path/to/chrome
+
+source/scene.mjs defines the geometry, lighting, trajectories and events.
+source/render.py writes the CSV, MP4 and JPEG files next to this note.

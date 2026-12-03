@@ -1,0 +1,42 @@
+import { importFiles } from "./import.js";
+import { compare } from "./analysis.js";
+const runs = new Map();
+self.onmessage = async ({ data: { id, type, payload } }) => {
+  try {
+    let output = null,
+      transfer = [];
+    if (type === "import") {
+      const { run, info, blob } = await importFiles(
+        payload.files,
+        payload.options,
+      );
+      runs.set(id, run);
+      output = {
+        ...info,
+        id,
+        blob,
+        channels: Object.keys(run.series),
+        events: run.events,
+        times: run.times,
+        duration: run.duration,
+        count: run.count,
+        gaps: run.gaps,
+        origin: run.origin,
+      };
+    } else if (type === "compare") {
+      output = compare(
+        runs.get(payload.a),
+        runs.get(payload.b),
+        payload.config,
+      );
+      transfer = [
+        output.times.buffer,
+        output.values.buffer,
+        output.connected.buffer,
+      ];
+    } else if (type === "forget") runs.delete(payload.id);
+    self.postMessage({ id, output }, transfer);
+  } catch (error) {
+    self.postMessage({ id, error: String(error.message || error) });
+  }
+};

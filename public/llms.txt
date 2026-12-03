@@ -1,0 +1,11 @@
+# Episode Diff
+
+> A browser workbench for comparing two robot demonstrations at the same event. CSV and MIRA recordings are processed locally.
+
+- [Workbench](https://wu-make.github.io/episode-diff/en/): open the simulated handoff or import a pair of trajectories and videos.
+- [File formats and methods](https://wu-make.github.io/episode-diff/en/guide/): units, event anchors, supported signals, gaps and exports.
+- [中文工作台](https://wu-make.github.io/episode-diff/) and [中文指南](https://wu-make.github.io/episode-diff/guide/).
+- [Source and README](https://github.com/wu-make/episode-diff): MIT-licensed source, local setup and issue tracker.
+- [Sample telemetry](https://wu-make.github.io/episode-diff/examples/a.csv) and [matching video](https://wu-make.github.io/episode-diff/examples/a.mp4).
+
+Reports are editable Word documents, standalone printable HTML or aligned CSV. The supplied recordings are original simulations of a two-gripper handoff.

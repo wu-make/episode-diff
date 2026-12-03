@@ -1,0 +1,337 @@
+import { $, t, message, esc, option, icon, rootPath } from "./ui.js";
+import { autoMap, csvHeaders, validateMapping } from "./telemetry.js";
+
+function createDialog(id, title, body, actions) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "dialog";
+  dialog.id = id;
+  dialog.setAttribute("aria-labelledby", id + "-title");
+  dialog.innerHTML = `<header><h2 id="${id}-title">${title}</h2><button class="icon-button dismiss" aria-label="${t("关闭", "Close")}">${icon("close")}</button></header><div class="dialog-body">${body}<p class="dialog-error" id="${id}-error" role="alert"></p></div><div class="dialog-actions"><button class="button dismiss">${t("取消", "Cancel")}</button>${actions}</div>`;
+  document.body.append(dialog);
+  for (const b of dialog.querySelectorAll(".dismiss"))
+    b.onclick = () => dialog.close();
+  return dialog;
+}
+export function createImporter({ apply, discard, load }) {
+  const dialog = createDialog(
+    "import-dialog",
+    t("导入录制", "Import a recording"),
+    `
+  <div class="seg" role="group" aria-label="${t("目标录制", "Destination run")}"><button id="pick-a">A · ${t("参考录制", "Reference")}</button><button id="pick-b">B · ${t("对照录制", "Comparison")}</button></div>
+  <div class="drop" id="drop"><strong>${t("把这一段的文件拖到这里", "Drop the files for one recording here")}</strong><p class="small">${t("MIRA ZIP，或 CSV / JSONL 和对应视频", "MIRA ZIP, or CSV / JSONL with its optional video")}</p><div class="drop-actions"><button class="button" id="choose-files">${icon("file", 15)}${t("选择文件", "Choose files")}</button><button class="button" id="choose-folder">${icon("folder", 15)}${t("选择文件夹", "Choose folder")}</button></div></div>
+  <input type="file" id="file-input" accept=".zip,.csv,.tsv,.jsonl,.json,.mp4,.webm,.m4v,.mov" multiple hidden><input type="file" id="folder-input" webkitdirectory multiple hidden>
+  <ul class="file-list" id="files"></ul><label class="field-label" for="run-name">${t("录制名称（可选）", "Run name (optional)")}</label><input class="field-input" id="run-name" maxlength="120" placeholder="${t("例如，交接实验第二次", "For example, handoff trial 2")}"><details class="mapping" id="mapping" hidden><summary>${t("CSV 列与单位", "CSV columns and units")}</summary><div id="mapping-controls"></div></details>
+  <p class="small" style="margin-top:12px">${t("文件仅在本机读取。", "Files are read on this device.")} <a target="_blank" rel="noopener" href="./guide/">${t("查看格式", "File formats")}</a> · <a href="${rootPath}examples/a.csv" download>${t("示例 CSV", "Sample CSV")}</a></p>`,
+    `<button class="button primary" id="use-run" disabled>${t("使用这段录制", "Use this run")}</button>`,
+  );
+  let files = [],
+    side = "a",
+    headers = [],
+    version = 0,
+    operation = 0,
+    busy = false;
+  const error = $("import-dialog-error"),
+    panel = $("mapping-controls");
+  function buttons() {
+    $("pick-a").setAttribute("aria-pressed", side === "a");
+    $("pick-b").setAttribute("aria-pressed", side === "b");
+    $("use-run").disabled = !files.length || busy;
+    for (const id of [
+      "pick-a",
+      "pick-b",
+      "choose-folder",
+      "choose-files",
+      "run-name",
+    ])
+      $(id).disabled = busy;
+    $("use-run").textContent = busy
+      ? t("正在读取…", "Reading…")
+      : t("使用这段录制", "Use this run");
+  }
+  const select = (key, label, values, current) => {
+    const node = document.createElement("label");
+    node.textContent = label;
+    const field = document.createElement("select");
+    field.id = "map-" + key;
+    for (const [value, name] of values)
+      field.add(option(value, name, current === value));
+    node.append(field);
+    return node;
+  };
+  function renderMapping() {
+    if (!headers.length) {
+      $("mapping").hidden = true;
+      return;
+    }
+    const auto = autoMap(headers),
+      fields = [["", t("未指定", "Unassigned")], ...headers.map((h) => [h, h])];
+    const grid = (items, parent) => {
+      const g = document.createElement("div");
+      g.className = "mapping-grid";
+      g.append(...items);
+      parent.append(g);
+    };
+    const label = (id, title) => select(id, title, fields, auto[id]);
+    panel.replaceChildren();
+    grid(
+      [
+        label("time", t("时间", "Time")),
+        select(
+          "timeUnit",
+          t("时间单位", "Time unit"),
+          [
+            ["s", "s"],
+            ["ms", "ms"],
+          ],
+          auto.timeUnit,
+        ),
+        label("event", t("动作标记", "Event")),
+      ],
+      panel,
+    );
+    for (const s of ["right", "left"]) {
+      const group = document.createElement("fieldset"),
+        legend = document.createElement("legend");
+      legend.textContent =
+        s === "right"
+          ? t("右侧 / 单臂", "Right / single arm")
+          : t("左侧", "Left arm");
+      group.append(legend);
+      grid(
+        ["X", "Y", "Z"].map((axis, i) =>
+          select(s + axis, axis, fields, auto[s + "Tip"][i]),
+        ),
+        group,
+      );
+      grid(
+        [
+          select(
+            s + "Unit",
+            t("坐标单位", "Position unit"),
+            [
+              ["m", "m"],
+              ["mm", "mm"],
+            ],
+            auto[s + "Unit"],
+          ),
+          label(s + "Jaw", t("夹爪开度", "Gripper opening")),
+        ],
+        group,
+      );
+      panel.append(group);
+    }
+    $("mapping").hidden = false;
+    try {
+      validateMapping(auto, headers);
+      $("mapping").open = false;
+    } catch {
+      $("mapping").open = true;
+    }
+  }
+  function readMapping() {
+    if (!headers.length) return;
+    const val = (id) => $("map-" + id).value;
+    const m = {
+      time: val("time"),
+      timeUnit: val("timeUnit"),
+      event: val("event"),
+    };
+    for (const s of ["right", "left"]) {
+      m[s + "Tip"] = ["X", "Y", "Z"].map((a) => val(s + a));
+      m[s + "Unit"] = val(s + "Unit");
+      m[s + "Jaw"] = val(s + "Jaw");
+    }
+    validateMapping(m, headers);
+    return m;
+  }
+  async function list() {
+    const turn = ++version;
+    error.textContent = "";
+    headers = [];
+    renderMapping();
+    $("files").replaceChildren(
+      ...files.map((file, i) => {
+        const row = document.createElement("li");
+        row.innerHTML = icon("file", 15);
+        const name = document.createElement("span");
+        name.textContent =
+          file.name + "  ·  " + (file.size / 1024 / 1024).toFixed(2) + " MiB";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "icon-button";
+        remove.innerHTML = icon("close", 14);
+        remove.setAttribute("aria-label", t("移除 ", "Remove ") + file.name);
+        remove.onclick = () => {
+          if (busy) return;
+          files.splice(i, 1);
+          list();
+        };
+        row.append(name, remove);
+        return row;
+      }),
+    );
+    const csv = files.filter((f) => /\.(csv|tsv)$/i.test(f.name));
+    buttons();
+    if (csv.length === 1) {
+      try {
+        const head = await csv[0].slice(0, 65536).text();
+        if (turn !== version) return;
+        headers = csvHeaders(head);
+        renderMapping();
+      } catch (e) {
+        if (turn === version) error.textContent = message(e);
+      }
+    }
+  }
+  function add(incoming) {
+    if (busy) return;
+    if (incoming.length === 1 && /\.zip$/i.test(incoming[0].name)) files = [];
+    for (const file of incoming) {
+      if (
+        !/^(manifest\.json|.+\.(csv|tsv|jsonl|mp4|m4v|mov|webm|zip))$/i.test(
+          file.name,
+        )
+      )
+        continue;
+      if (
+        !files.some(
+          (f) =>
+            (f.webkitRelativePath || f.name) ===
+              (file.webkitRelativePath || file.name) &&
+            f.size === file.size &&
+            f.lastModified === file.lastModified,
+        )
+      )
+        files.push(file);
+    }
+    list();
+    if (!files.length)
+      error.textContent = t(
+        "没有找到录制文件。文件夹请用「选择文件夹」打开。",
+        "No recording files found. Use Choose folder for directories.",
+      );
+  }
+  $("file-input").onchange = (e) => {
+    add([...e.target.files]);
+    e.target.value = "";
+  };
+  $("folder-input").onchange = $("file-input").onchange;
+  $("choose-files").onclick = () => $("file-input").click();
+  $("choose-folder").onclick = () => $("folder-input").click();
+  if (!("webkitdirectory" in $("folder-input")))
+    $("choose-folder").hidden = true;
+  const drop = $("drop");
+  drop.ondragover = (e) => {
+    e.preventDefault();
+    drop.classList.add("drag");
+  };
+  drop.ondragleave = () => drop.classList.remove("drag");
+  drop.ondrop = (e) => {
+    e.preventDefault();
+    drop.classList.remove("drag");
+    add([...e.dataTransfer.files]);
+  };
+  for (const s of ["a", "b"])
+    $("pick-" + s).onclick = () => {
+      side = s;
+      buttons();
+    };
+  dialog.addEventListener("close", () => {
+    operation++;
+    busy = false;
+    files = [];
+    headers = [];
+    version++;
+    buttons();
+  });
+  $("use-run").onclick = async () => {
+    const turn = ++operation;
+    try {
+      error.textContent = "";
+      const mapping = readMapping();
+      busy = true;
+      buttons();
+      const info = await load(files, { mapping, name: $("run-name").value });
+      if (turn !== operation || !dialog.open) {
+        discard(info);
+        return;
+      }
+      apply(side, info);
+      dialog.close();
+    } catch (e) {
+      if (turn === operation) error.textContent = message(e);
+    } finally {
+      if (turn === operation) {
+        busy = false;
+        buttons();
+      }
+    }
+  };
+  return (target) => {
+    side = target;
+    files = [];
+    $("run-name").value = "";
+    list();
+    dialog.showModal();
+  };
+}
+export function createExporter(save) {
+  const choices = [
+    [
+      "html",
+      t("网页报告", "HTML report"),
+      t("单文件离线阅读，可打印为 PDF", "One offline file, printable to PDF"),
+    ],
+    [
+      "docx",
+      t("Word 文档", "Word document"),
+      t(
+        "可编辑的表格和备注，附差异曲线",
+        "Editable text and tables, with the difference plot",
+      ),
+    ],
+    [
+      "csv",
+      t("逐点差异 CSV", "Aligned differences CSV"),
+      t(
+        "两段时间、差值和有效区间标志",
+        "Both timelines, differences and continuity flags",
+      ),
+    ],
+  ];
+  const dialog = createDialog(
+    "export-dialog",
+    t("导出差异分析", "Export comparison"),
+    `<div class="format-options">${choices.map(([key, name, detail], i) => '<label class="format-option"><input type="radio" name="format" value="' + key + '" ' + (i ? "" : "checked") + "><span>" + name + " <small>" + detail + "</small></span></label>").join("")}</div><div id="notes-wrap"><label class="field-label" for="notes">${t("实验备注（可选）", "Observations (optional)")}</label><textarea id="notes" rows="3" maxlength="2400" placeholder="${t("这次对比中值得记录的地方…", "What stood out in this comparison?")}"></textarea></div>`,
+    `<button class="button primary" id="save">${icon("download")}${t("下载文件", "Download file")}</button>`,
+  );
+  const selected = () =>
+    dialog.querySelector("input[name=format]:checked").value;
+  dialog.onchange = () => {
+    $("notes-wrap").hidden = selected() === "csv";
+  };
+  let generation = 0;
+  dialog.addEventListener("close", () => { generation++; $("save").disabled = false; });
+  $("save").onclick = async () => {
+    const ticket = ++generation;
+    $("save").disabled = true;
+    $("export-dialog-error").textContent = "";
+    try {
+      await save(selected(), $("notes").value);
+      if (ticket === generation) dialog.close();
+    } catch (e) {
+      if (ticket === generation) $("export-dialog-error").textContent = message(e);
+    } finally {
+      if (ticket === generation) $("save").disabled = false;
+    }
+  };
+  return {
+    open: () => {
+      $("export-dialog-error").textContent = "";
+      dialog.showModal();
+    },
+    clear: () => {
+      $("notes").value = "";
+    },
+  };
+}
