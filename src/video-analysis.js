@@ -67,12 +67,17 @@ function closeVideo(video) {
   video.pause();
   video.removeAttribute("src");
   video.load();
+  video.remove();
 }
 async function readVideo(src, signal) {
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
+  video.setAttribute("aria-hidden", "true");
+  video.style.cssText =
+    "position:fixed;top:0;left:0;width:2px;height:2px;z-index:-1;pointer-events:none";
+  document.body.append(video);
   try {
     await waitForMedia(
       video,
@@ -152,27 +157,44 @@ function canvasFor(width, height) {
   canvas.height = height;
   return canvas;
 }
-function checkPixelAccess(video) {
-  // A media backend may play video in a separate surface and leave the
-  // canvas untouched. Two different backgrounds distinguish that from a real
-  // black (or transparent) frame, which must give the same readback twice.
-  const ctx = canvasFor(1, 1).getContext("2d", { willReadFrequently: true });
-  ctx.globalCompositeOperation = "copy";
-  const probe = (colour) => {
+async function checkPixelAccess(video, signal) {
+  const ctx = canvasFor(32, 24).getContext("2d", { willReadFrequently: true });
+  const paints = (colour, marker, operation) => {
+    ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = colour;
-    ctx.fillRect(0, 0, 1, 1);
-    ctx.drawImage(video, 0, 0, 1, 1);
-    return ctx.getImageData(0, 0, 1, 1).data;
+    ctx.fillRect(0, 0, 32, 24);
+    ctx.globalCompositeOperation = operation;
+    ctx.drawImage(video, 0, 0, 32, 24);
+    return ctx
+      .getImageData(0, 0, 32, 24)
+      .data.some((value, i) => value !== marker[i % 4]);
   };
-  const first = probe("#ff00ff"),
-    second = probe("#00ff00");
-  if (first.some((value, i) => value !== second[i]))
-    throw new Error(
-      t(
-        "这个浏览器可以回放视频，但无法读取画面像素。请在支持本地视频取帧的浏览器中重新打开。",
-        "This browser can play the video but cannot read its pixels. Open the workbench in a browser with local video frame access.",
-      ),
-    );
+  // Use the same source-over draw as the comparison. A second background
+  // handles a frame the colour of the first marker. Copy also detects clear frames.
+  const readable = () =>
+    paints("#ff00ff", [255, 0, 255, 255], "source-over") ||
+    paints("#00ff00", [0, 255, 0, 255], "source-over") ||
+    paints("#ff00ff", [255, 0, 255, 255], "copy");
+  const checkAbort = () => {
+    if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
+  };
+  for (let attempt = 0; attempt < 8; attempt++) {
+    checkAbort();
+    if (readable()) return;
+    // A native surface can present its first frame after loadeddata on WebKit.
+    if (attempt === 2) video.play().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    if (attempt === 2) {
+      video.pause();
+      await seek(video, 0, signal);
+    }
+  }
+  throw new Error(
+    t(
+      "这个浏览器可以回放视频，但无法读取画面像素。请在支持本地视频取帧的浏览器中重新打开。",
+      "This browser can play the video but cannot read its pixels. Open the workbench in a browser with local video frame access.",
+    ),
+  );
 }
 export function paintDifference(canvas, map, width, height) {
   if (canvas.width !== width) canvas.width = width;
@@ -207,7 +229,7 @@ export async function compareVideos(
       height: v.videoHeight,
       duration: v.duration,
     }));
-    opened.forEach(checkPixelAccess);
+    await Promise.all(opened.map((video) => checkPixelAccess(video, signal)));
     if (
       [anchorA, anchorB].some(
         (t, i) => !Number.isFinite(t) || t < 0 || t > inputs[i].duration,
