@@ -19,6 +19,7 @@ function waitForMedia(video, ready, action, signal) {
     ];
     const done = (error) => {
       clearTimeout(timer);
+      clearInterval(poll);
       for (const name of events) video.removeEventListener(name, check);
       signal?.removeEventListener("abort", abort);
       if (error) reject(error);
@@ -49,6 +50,8 @@ function waitForMedia(video, ready, action, signal) {
         ),
       15000,
     );
+    // Some paused media backends update readiness after their last seek event.
+    const poll = setInterval(check, 100);
     for (const name of events) video.addEventListener(name, check);
     signal?.addEventListener("abort", abort, { once: true });
     if (signal?.aborted) return abort();
@@ -116,7 +119,7 @@ function seek(video, time, signal) {
   // At an exclusive end time, sample just inside the final displayed frame.
   const position = Math.max(
     0,
-    Math.min(time, video.duration - Math.min(0.0001, video.duration / 2)),
+    Math.min(time, video.duration - Math.min(0.001, video.duration / 2)),
   );
   return waitForMedia(
     video,
@@ -243,10 +246,23 @@ export async function compareVideos(
     const maps = [];
     let maximum = -1;
     for (let i = 0; i < times.length; i++) {
-      await Promise.all([
-        seek(opened[0], times[i] + anchorA, signal),
-        seek(opened[1], times[i] + anchorB, signal),
-      ]);
+      await Promise.all(
+        opened.map(async (video, side) => {
+          const clipTime = times[i] + (side === 0 ? anchorA : anchorB);
+          try {
+            await seek(video, clipTime, signal);
+          } catch (error) {
+            if (signal.aborted) throw error;
+            throw new Error(
+              (side === 0 ? "A" : "B") +
+                " · " +
+                clipTime.toFixed(3) +
+                " s — " +
+                error.message,
+            );
+          }
+        }),
+      );
       if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
       const rgba = contexts.map((ctx, side) => {
         const c = crops[side];

@@ -34,7 +34,11 @@ async function replace(page, side, files) {
 }
 async function run(page) {
   await page.locator("#analyze").click();
-  await expect(page.locator("#open-export")).toBeEnabled({ timeout: 25000 });
+  await expect(page.locator("#analyze")).toBeEnabled({ timeout: 25000 });
+  await expect(
+    page.locator("#open-export"),
+    await page.locator("#settings-status").textContent(),
+  ).toBeEnabled();
 }
 async function exported(page, format, note) {
   await page.locator("#open-export").click();
@@ -252,13 +256,11 @@ test("cancelled sampling and a broken standalone clip preserve usable runs", asy
   await expect(page.locator("#open-export")).toBeDisabled();
   const name = await page.locator("#name-a").textContent();
   await page.locator("#replace-a").click();
-  await page
-    .locator("#file-input")
-    .setInputFiles({
-      name: "bad.mp4",
-      mimeType: "video/mp4",
-      buffer: Buffer.from("bad"),
-    });
+  await page.locator("#file-input").setInputFiles({
+    name: "bad.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("bad"),
+  });
   await page.locator("#use-run").click();
   await expect(page.locator("#import-dialog-error")).not.toBeEmpty({
     timeout: 20000,
