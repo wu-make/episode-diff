@@ -311,7 +311,10 @@ export function createExporter(save) {
     $("notes-wrap").hidden = selected() === "csv";
   };
   let generation = 0;
-  dialog.addEventListener("close", () => { generation++; $("save").disabled = false; });
+  dialog.addEventListener("close", () => {
+    generation++;
+    $("save").disabled = false;
+  });
   $("save").onclick = async () => {
     const ticket = ++generation;
     $("save").disabled = true;
@@ -320,7 +323,8 @@ export function createExporter(save) {
       await save(selected(), $("notes").value);
       if (ticket === generation) dialog.close();
     } catch (e) {
-      if (ticket === generation) $("export-dialog-error").textContent = message(e);
+      if (ticket === generation)
+        $("export-dialog-error").textContent = message(e);
     } finally {
       if (ticket === generation) $("save").disabled = false;
     }

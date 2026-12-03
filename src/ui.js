@@ -54,14 +54,24 @@ export function option(value, label, selected = false) {
   return new Option(label, value, false, selected);
 }
 export function download(blob, name) {
-  const url = URL.createObjectURL(blob),
-    a = document.createElement("a");
-  a.href = url;
+  let record = $("last-report");
+  if (!record) {
+    record = document.createElement("p");
+    record.id = "last-report";
+    record.setAttribute("role", "status");
+    record.append(
+      document.createTextNode(t("上次导出　", "Last export  ")),
+      document.createElement("a"),
+    );
+    $("notice").after(record);
+  }
+  const a = record.querySelector("a"),
+    previous = a.getAttribute("href");
+  if (previous) setTimeout(() => URL.revokeObjectURL(previous), 60000);
+  a.href = URL.createObjectURL(blob);
   a.download = name;
-  document.body.append(a);
+  a.textContent = name;
   a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 const paths = {
   upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",

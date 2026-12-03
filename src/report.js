@@ -239,7 +239,7 @@ async function word(doc) {
         new ImageRun({
           type: "png",
           data: buf,
-          transformation: { width: 600, height: 135 },
+          transformation: { width: 600, height: doc.imageHeight },
           altText: {
             title: doc.caption,
             description: doc.caption,
@@ -290,7 +290,7 @@ async function word(doc) {
   });
   return Packer.toBlob(file);
 }
-export async function saveReport(format, r, a, b, anchor, notes) {
+export async function saveReport(format, r, a, b, anchor, notes, plane) {
   const now = new Date(),
     filename = "episode-diff-" + r.key + "-" + now.toISOString().slice(0, 10);
   if (format === "csv") {
@@ -302,7 +302,8 @@ export async function saveReport(format, r, a, b, anchor, notes) {
     title: t("机器人操作差异报告", "Robot run comparison report"),
     date: now.toLocaleString(en ? "en-GB" : "zh-CN"),
     notes: notes.trim(),
-    image: reportChart(r),
+    image: reportChart(r, plane),
+    imageHeight: plane ? 150 : 135,
     caption:
       chartLabel(r) +
       " · " +
@@ -311,6 +312,14 @@ export async function saveReport(format, r, a, b, anchor, notes) {
         "Horizontal axis is time in seconds relative to the anchor.",
       ),
   };
+  if (plane)
+    doc.caption +=
+      t(" 右图为 ", " The right panel shows the ") +
+      plane +
+      t(
+        " 平面的轨迹，A 为绿色实线，B 为棕色虚线，坐标单位为毫米。",
+        " paths in millimetres. A is solid green and B is dashed brown.",
+      );
   download(
     format === "docx" ? await word(doc) : html(doc),
     filename + "." + format,

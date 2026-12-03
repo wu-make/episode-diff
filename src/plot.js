@@ -1,4 +1,5 @@
 import { t, unitName } from "./ui.js";
+import { drawPaths } from "./path-view.js";
 export const edges = (width, height) => ({
   left: 48,
   right: width - 18,
@@ -139,8 +140,20 @@ export function drawPlot(canvas, r, width, height, scale = 1) {
   ctx.lineWidth = 1.4;
   ctx.stroke();
 }
-export function reportChart(result) {
+export function reportChart(result, plane) {
   const canvas = document.createElement("canvas");
+  if (plane && result.path) {
+    const timeline = document.createElement("canvas"),
+      path = document.createElement("canvas");
+    drawPlot(timeline, result, 420, 178, 2);
+    drawPaths(path, result.path, plane, 290, 178, 2);
+    canvas.width = 1420;
+    canvas.height = 356;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(timeline, 0, 0);
+    ctx.drawImage(path, 840, 0);
+    return canvas.toDataURL("image/png");
+  }
   drawPlot(canvas, result, 710, 160, 2);
   return canvas.toDataURL("image/png");
 }

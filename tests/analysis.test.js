@@ -15,7 +15,28 @@ const near = (a, b, tol = 1e-7) =>
 test("decimal threshold equality is inclusive", () => {
   const a = parseCSV("t_s,right_jaw\n0,0.5\n1,0.5");
   const b = parseCSV("t_s,right_jaw\n0,0.6\n1,0.6");
-  assert.equal(compare(a, b, {...cfg, key:"rightJaw", limit:10}).first, 0);
+  assert.equal(compare(a, b, { ...cfg, key: "rightJaw", limit: 10 }).first, 0);
+});
+test("spatial preview preserves paired coordinates and discontinuities", () => {
+  const a = run([
+    [0, 0],
+    [1, 2],
+    [2, ""],
+    [3, 5],
+    [4, 4],
+  ]);
+  const b = run([
+    [0, 1],
+    [1, 4],
+    [2, 1],
+    [3, 2],
+    [4, 3],
+  ]);
+  const { path } = compare(a, b, cfg);
+  assert.deepEqual([...path.time], [0, 1, 3, 4]);
+  assert.deepEqual([...path.links], [0, 1, 0, 1]);
+  near(path.xyz[6], 0.002);
+  near(path.xyz[9], 0.004);
 });
 test("interpolates different sample rates and integrates in time", () => {
   const a = run([

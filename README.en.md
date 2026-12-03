@@ -37,6 +37,8 @@ Position difference is the 3D Euclidean distance between corresponding tips in a
 
 The workbench compares the overlapping interval on the union of sample times, including the anchors and endpoints. Values are linearly interpolated. The mean is a trapezoidal time-weighted average over valid intervals. Missing values, skipped MIRA slots, scene changes and gaps above three median sample intervals are excluded from that average. Threshold times identify the first valid sampled value meeting the limit.
 
+Open **Tool-tip path overlay** to see both paths in the XY, XZ or YZ plane. Clicking a path point seeks both runs. The overlay opens automatically for a pair of trajectory-only runs. Leave it open to include the selected projection in a Word or HTML report.
+
 **Export report** downloads an editable Word document, a standalone HTML report with an embedded plot, or a CSV with both clocks, source timestamps, signal differences and validity flags. The HTML file opens offline and prints to PDF from a browser.
 
 ## Run it locally

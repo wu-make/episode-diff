@@ -78,6 +78,7 @@ for (const en of [false, true]) {
       <ul><li>${l("时间列可用 t_s 或 t_ms，须严格递增。第一条轨迹对应视频起点。", "Use t_s or t_ms for strictly increasing times. The first trajectory sample corresponds to the start of the video.")}</li><li>${l("末端位置需要同侧的 X、Y、Z 三列。支持米和毫米，左右两侧均可导入。夹爪开度列 left_jaw / right_jaw 的范围为 0 到 1。至少提供一个完整通道。", "For a tip, supply X, Y and Z in metres or millimetres for the same arm. Either arm is supported. left_jaw and right_jaw use values from 0 to 1. Include at least one complete signal.")}</li><li>${l("可选 event 列在动作发生的那一行填写。两段使用相同名称即可对齐，同名动作可选择第几次。", "Write optional event labels on the rows where they occur. Use matching names across runs. Repeated events are numbered separately.")}</li><li>${l("MP4 和 WebM 由浏览器解码。每段最多 20 万个采样点，轨迹 64 MiB，视频 512 MiB。视频编码不兼容时仍能查看轨迹。", "The browser decodes MP4 or WebM. Each run supports 200,000 samples, a 64 MiB trajectory and a 512 MiB video. Telemetry stays available when the video codec is unsupported.")}</li></ul>
       <h2>${l("打开 MIRA 录制", "Open a MIRA recording")}</h2><p>${l("直接选择 MIRA v1 或 v2 的 ZIP，也可以选择已解压的录制文件夹。轨迹包含末端、夹爪、关节角。工作台会从抓持状态识别夹持和释放，并保留已记录的间断。", "Select a MIRA v1 or v2 ZIP, or its extracted recording folder. MIRA provides tool-tip poses, gripper opening and joint angles. The workbench identifies grasp and release from state transitions and respects recording discontinuities.")}</p>
       <h2>${l("曲线和时间怎样计算", "How timing and differences work")}</h2><p>${l("两个锚点都记作 0 秒。只比较两段同时有数据的时间范围，在两条轨迹采样时刻的并集上做线性插值。位置偏差是同一坐标系下两个末端之间的三维距离。夹爪开度取绝对差，以百分点表示。关节角对数值直接取绝对差，单位为度，使用前须统一角度展开方式。", "Both anchors become time zero. Inside the overlap, values are linearly interpolated on the union of sample timestamps. Tool-tip difference is the 3D distance in a shared coordinate frame. Gripper openings are compared in percentage points. Joint differences are absolute differences in degrees. Use matching angle unwrapping for both runs.")}</p><p>${l("跨越缺值、MIRA 跳帧或场景切换，以及超过本段中位采样间隔三倍的间隙时，曲线断开。平均偏差以有效时长做梯形积分。阈值定位到第一个达到设定值的有效采样时刻。", "The plot breaks across missing values, skipped MIRA slots, scene changes and gaps longer than three median sample intervals. The mean uses a trapezoidal integral over valid time. The threshold marker identifies the first paired sample meeting the limit.")}</p>
+      <p>${l("比较末端时可展开轨迹叠加，在 XY、XZ、YZ 三个平面切换。绿色实线为 A，棕色虚线为 B。点击路径上的采样点即可定位，展开时导出的文档也会带上这幅图。", "Open the tool-tip path overlay to switch between XY, XZ and YZ. A is solid green and B is dashed brown. Click a path point to seek. Word and HTML exports include the projection when the overlay is open.")}</p>
       <h2>${l("保存结果", "Save the comparison")}</h2><p>${l("导出报告时可以写一段实验备注。Word 文档适合继续编辑，独立 HTML 可离线查看、打印成 PDF，CSV 保留对齐时间、两段原始相对时间、通道差值和间断标志。文件只在当前浏览器标签页里处理，刷新页面后需重新导入。", "Add an observation before exporting. Choose Word for editing, a standalone HTML report for offline reading or printing to PDF, or CSV for aligned time, both recording times, differences and gap flags. Files stay in the current tab. Reloading clears imported data.")}</p></article>`;
     const product = "Episode Diff";
     write(
@@ -97,10 +98,27 @@ write(
       .join("") +
     "</urlset>",
 );
-const runtimePackages = ["@zip.js/zip.js", "docx", "fflate", "nanoid", "papaparse"];
+const runtimePackages = [
+  "@zip.js/zip.js",
+  "docx",
+  "fflate",
+  "nanoid",
+  "papaparse",
+];
 const notices = runtimePackages.map((name) => {
   const folder = resolve("node_modules", name);
-  const {version} = JSON.parse(readFileSync(resolve(folder, "package.json"), "utf8"));
-  return name + " " + version + "\n\n" + readFileSync(resolve(folder, "LICENSE"), "utf8").trim();
+  const { version } = JSON.parse(
+    readFileSync(resolve(folder, "package.json"), "utf8"),
+  );
+  return (
+    name +
+    " " +
+    version +
+    "\n\n" +
+    readFileSync(resolve(folder, "LICENSE"), "utf8").trim()
+  );
 });
-write("public/third-party-notices.txt", notices.join("\n\n----------------------------------------\n\n"));
+write(
+  "public/third-party-notices.txt",
+  notices.join("\n\n----------------------------------------\n\n"),
+);

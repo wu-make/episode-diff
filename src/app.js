@@ -17,6 +17,7 @@ import {
 } from "./ui.js";
 import { createImporter, createExporter } from "./dialogs.js";
 import { drawPlot, edges, mapX, chartLabel } from "./plot.js";
+import { createPathView } from "./path-view.js";
 
 for (const n of document.querySelectorAll("[data-icon]"))
   n.innerHTML = icon(n.dataset.icon);
@@ -35,6 +36,10 @@ let playing = false,
   drawnSize = 0;
 const videos = { a: $("video-a"), b: $("video-b") },
   media = { a: {}, b: {} };
+const paths = createPathView((time) => {
+  pause();
+  setTime(time, true);
+});
 function notice(text = "") {
   $("notice").textContent = text;
   $("notice").hidden = !text;
@@ -97,6 +102,7 @@ function mediaPosition(side, force) {
   }
 }
 function cursor() {
+  paths.cursor(current);
   if (!result || !drawnSize) return;
   const r = result,
     box = edges(drawnSize, 0),
@@ -236,6 +242,10 @@ function mount(side, run) {
     starting: false,
   };
   media[side] = m;
+  document.querySelector(".replay").classList.toggle(
+    "tracks-only",
+    sides.every((s) => runs[s] && !media[s].src),
+  );
   v.onloadedmetadata = () => {
     if (media[side] === m) mediaPosition(side, true);
   };
@@ -386,6 +396,7 @@ function tracker(auto) {
 function changed(resetTime = false) {
   pause();
   result = null;
+  paths.set(null);
   analysisVersion++;
   $("open-export").disabled = true;
   $("result-body").hidden = true;
@@ -482,6 +493,10 @@ else window.addEventListener("resize", paint);
 function showResult(r) {
   $("result-body").hidden = false;
   $("result-empty").hidden = true;
+  paths.set(
+    r,
+    sides.every((side) => !media[side].src || media[side].failed),
+  );
   $("result-signal").textContent = signalName(r.key);
   $("chart-label").textContent = chartLabel(r);
   metric("metric-mean", r.mean, unitName(r.unit));
@@ -596,9 +611,23 @@ function anchorLabel() {
 }
 const exporter = createExporter(async (format, notes) => {
   if (!result) throw new Error(t("请先运行分析。", "Run the analysis first."));
-  const snapshot = { result, a: runs.a, b: runs.b, anchor: anchorLabel() };
+  const snapshot = {
+    result,
+    a: runs.a,
+    b: runs.b,
+    anchor: anchorLabel(),
+    plane: paths.plane(),
+  };
   const { saveReport } = await import("./report.js");
-  await saveReport(format, snapshot.result, snapshot.a, snapshot.b, snapshot.anchor, notes);
+  await saveReport(
+    format,
+    snapshot.result,
+    snapshot.a,
+    snapshot.b,
+    snapshot.anchor,
+    notes,
+    snapshot.plane,
+  );
 });
 $("open-export").onclick = () => {
   pause();

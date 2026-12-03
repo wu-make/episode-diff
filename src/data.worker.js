@@ -34,6 +34,12 @@ self.onmessage = async ({ data: { id, type, payload } }) => {
         output.values.buffer,
         output.connected.buffer,
       ];
+      if (output.path)
+        transfer.push(
+          output.path.time.buffer,
+          output.path.xyz.buffer,
+          output.path.links.buffer,
+        );
     } else if (type === "forget") runs.delete(payload.id);
     self.postMessage({ id, output }, transfer);
   } catch (error) {

@@ -1,24 +1,53 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { ZipReader, BlobReader, TextWriter, ZipWriter, BlobWriter, TextReader } from "@zip.js/zip.js/lib/zip.js";
+import {
+  ZipReader,
+  BlobReader,
+  TextWriter,
+  ZipWriter,
+  BlobWriter,
+  TextReader,
+} from "@zip.js/zip.js/lib/zip.js";
 const ready = (page) => expect(page.locator("#open-export")).toBeEnabled();
-test("opens a compressed MIRA trajectory using the browser worker", async ({page}) => {
-  const archive = new ZipWriter(new BlobWriter("application/zip"), {useWebWorkers:false});
+test("opens a compressed MIRA trajectory using the browser worker", async ({
+  page,
+}) => {
+  const archive = new ZipWriter(new BlobWriter("application/zip"), {
+    useWebWorkers: false,
+  });
   const track = [
-    {t_ms:0, slot:0, left:{jaw_open:0.6}},
-    {t_ms:50, slot:1, left:{jaw_open:0.2}},
-    {t_ms:100, slot:2, left:{jaw_open:0.2}},
-  ].map(row => JSON.stringify(row)).join("\n");
-  await archive.add("session/manifest.json", new TextReader(JSON.stringify({schema:"mira.episode.v2",samples:3,status:"complete"})));
-  await archive.add("session/trajectory.jsonl", new TextReader(track), {level:6});
+    { t_ms: 0, slot: 0, left: { jaw_open: 0.6 } },
+    { t_ms: 50, slot: 1, left: { jaw_open: 0.2 } },
+    { t_ms: 100, slot: 2, left: { jaw_open: 0.2 } },
+  ]
+    .map((row) => JSON.stringify(row))
+    .join("\n");
+  await archive.add(
+    "session/manifest.json",
+    new TextReader(
+      JSON.stringify({
+        schema: "mira.episode.v2",
+        samples: 3,
+        status: "complete",
+      }),
+    ),
+  );
+  await archive.add("session/trajectory.jsonl", new TextReader(track), {
+    level: 6,
+  });
   const zip = await archive.close();
   await enter(page);
-  const file = {name:"grippers.zip",mimeType:"application/zip",buffer:Buffer.from(await zip.arrayBuffer())};
-  for (const side of ["a","b"]) {
-    await add(page,side,file);
-    await expect(page.locator("#source-"+side)).toHaveText("mira.episode.v2");
+  const file = {
+    name: "grippers.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(await zip.arrayBuffer()),
+  };
+  for (const side of ["a", "b"]) {
+    await add(page, side, file);
+    await expect(page.locator("#source-" + side)).toHaveText("mira.episode.v2");
   }
-  await page.locator("#analyze").click();await ready(page);
+  await page.locator("#analyze").click();
+  await ready(page);
   await expect(page.locator("#metric-peak")).toContainText("0.00");
   await expect(page.locator("#metric-coverage")).toContainText("0.10");
 });
@@ -103,6 +132,9 @@ test("custom CSV mapping, original events, invalid replacement and local-only re
   await page.locator("#analyze").click();
   await ready(page);
   await expect(page.locator("#metric-peak")).toContainText("0.00");
+  await expect(page.locator("details.trajectory")).toHaveAttribute("open", "");
+  await page.locator("#path-plane").selectOption("XY");
+  await expect(page.locator("#path-plot")).toBeVisible();
   await add(page, "a", input("broken.csv", "t_s,right_jaw\n0,0\n0,1"));
   await expect(page.locator("#import-dialog-error")).toContainText("递增");
   await page.locator("#import-dialog .dismiss").first().click();
@@ -153,6 +185,10 @@ test("three actual downloads carry the displayed results and notes", async ({
       await zip.close();
     }
     await expect(page.locator("#export-dialog")).not.toBeVisible();
+    await expect(page.locator("#last-report a")).toHaveAttribute(
+      "download",
+      file.suggestedFilename(),
+    );
   }
 });
 test("English workbench and guides are usable at phone width", async ({

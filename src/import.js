@@ -156,6 +156,12 @@ export async function importFiles(files, options = {}) {
       });
     }
     return await openEntries(entries, { ...options, source: file.name });
+  } catch (error) {
+    if (String(error.message).includes("\n")) throw error;
+    fail(
+      "无法完整读取这个 ZIP。请重新保存录制，或导入已解压的文件。",
+      "This ZIP could not be read completely. Save it again or select its extracted files.",
+    );
   } finally {
     await reader.close();
   }

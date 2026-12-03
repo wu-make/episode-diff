@@ -43,6 +43,42 @@ function crossesBreak(run, time) {
   );
 }
 
+// Keep the numerical comparison at full resolution. Send a bounded set of
+// paired poses for interactive projection, carrying breaks between kept points.
+function pathPreview(a, b, r) {
+  const stride = Math.max(1, Math.ceil(r.valid / 2400));
+  const time = [],
+    xyz = [],
+    links = [],
+    va = [],
+    vb = [];
+  let ordinal = 0,
+    gap = true;
+  for (let i = 0; i < r.times.length; i++) {
+    if (!r.connected[i]) gap = true;
+    if (!Number.isFinite(r.values[i])) continue;
+    const keep =
+      ordinal % stride === 0 ||
+      ordinal === r.valid - 1 ||
+      i === r.peak ||
+      i === r.first;
+    ordinal++;
+    if (!keep) continue;
+    const t = r.times[i];
+    valueAt(a, r.key, t + r.anchorA, 3, va);
+    valueAt(b, r.key, t + r.anchorB, 3, vb);
+    time.push(t);
+    xyz.push(...va, ...vb);
+    links.push(gap ? 0 : 1);
+    gap = false;
+  }
+  return {
+    time: Float64Array.from(time),
+    xyz: Float64Array.from(xyz),
+    links: Uint8Array.from(links),
+  };
+}
+
 export function compare(a, b, { key, anchorA, anchorB, limit }) {
   if (!a.series[key] || !b.series[key])
     fail(
@@ -107,7 +143,8 @@ export function compare(a, b, { key, anchorA, anchorB, limit }) {
     valid++;
     if (peak < 0 || d > values[peak]) peak = i;
     // A decimal gap such as 0.6 − 0.5 can round just below 10 percentage points.
-    if (first < 0 && d >= limit - Number.EPSILON * Math.max(d, limit) * 4) first = i;
+    if (first < 0 && d >= limit - Number.EPSILON * Math.max(d, limit) * 4)
+      first = i;
     if (
       i &&
       Number.isFinite(values[i - 1]) &&
@@ -125,7 +162,7 @@ export function compare(a, b, { key, anchorA, anchorB, limit }) {
       "重合时段没有可配对的有效数据，请更换通道或锚点。",
       "No paired values in this overlap. Change the signal or anchors.",
     );
-  return {
+  const result = {
     times,
     values,
     connected,
@@ -142,4 +179,6 @@ export function compare(a, b, { key, anchorA, anchorB, limit }) {
     anchorB,
     limit,
   };
+  if (width === 3) result.path = pathPreview(a, b, result);
+  return result;
 }
