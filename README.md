@@ -6,6 +6,8 @@
 
 [试轨迹对照](https://wu-make.github.io/episode-diff/) · [试视频画面对照](https://wu-make.github.io/episode-diff/?view=video) · [数据格式与使用指南](https://wu-make.github.io/episode-diff/guide/) · [English README](README.en.md)
 
+**直接看真机数据。** 打开 ROSMA 的两次 dVRK 穿线练习，点「最大偏差」，就会停在第 14.078 秒。此时两次录制中的左侧器械末端相距 93.19 mm。两段按各自的录制起点对齐，动作节奏和起始位姿都会影响这个距离。可以带走原始出处、逐点对照的 CSV 和一份完整的报告。[打开真机对照](https://wu-make.github.io/episode-diff/?example=rosma) · [看示例报告（英文）](https://wu-make.github.io/episode-diff/examples/rosma/report.html) · [用 Python 独立复算](public/examples/rosma/)
+
 [![工作台中并排播放两次夹爪交接，下方曲线标出了末端距离最大的时刻](public/preview.jpg)](https://wu-make.github.io/episode-diff/)
 
 ## 在哪一刻分开了
@@ -78,8 +80,12 @@ npm ci
 npm run dev
 ```
 
-`npm test` 检查解析、单位换算、对齐、缺失区间、RGB 差值和取样边界。浏览器测试使用带已知答案的短片，读取实际导出的文件并核对数值和图像。`npm run build` 输出可静态托管的 `dist/`。测试完整浏览器流程时，先构建，再运行 `npx playwright install chromium` 和 `npm run test:browser`。
+`npm test` 检查解析、单位换算、对齐、缺失区间、RGB 差值和取样边界。浏览器测试使用带已知答案的短片，读取实际导出的文件并核对数值和图像。`npm run build` 输出可静态托管的 `dist/`。完整浏览器测试会用 Python 3.8+ 标准库逐行复算真机示例的 CSV 导出。先构建，再运行 `npx playwright install chromium` 和 `npm run test:browser`。
 
 网站无需账号、后端或 API 密钥。用户文件在当前标签页内处理，刷新后需要重新导入。每段支持最多 200,000 个采样点、64 MiB 轨迹和 512 MiB 视频，较大的录制建议按任务片段分开。浏览器和系统的解码能力决定哪些本地视频可以读取。文件损坏或无法取帧时，工作台会显示原因。
+
+## 引用
+
+在 GitHub 仓库首页选择 **Cite this repository**，可以复制软件引用。使用穿线示例时，请另行引用 ROSMA 的数据作者。两份轨迹沿用 CC BY 4.0 许可。[软件引用信息](CITATION.cff) · [ROSMA 数据集](https://doi.org/10.5281/zenodo.7100542)
 
 项目原名 Episode Diff，原有仓库和工作台地址继续使用。如果它帮你找到了一处录制差异，欢迎点个 Star。遇到读不进来的格式，可以在 Issue 里贴出表头、几行可以公开的数据，以及你期望看到的结果。 [提交反馈](https://github.com/wu-make/episode-diff/issues) · [MIT 许可](LICENSE)

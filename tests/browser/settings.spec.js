@@ -37,14 +37,18 @@ test("the guide preserves the comparison and the first screen needs no video dow
   for (const side of ["a", "b"])
     expect(await page.locator("#video-" + side).getAttribute("src")).toBeNull();
   await page.locator("#play").click();
+  // Fetching two hosted media files and seeking to the displayed frame can take
+  // longer than starting playback on the already decoded frames.
+  await page.waitForFunction(
+    () =>
+      ["video-a", "video-b"].every((id) => {
+        const video = document.getElementById(id);
+        return video.readyState >= 2 && !video.paused;
+      }),
+    null,
+    { timeout: 20000 },
+  );
   for (const side of ["a", "b"]) {
-    await expect
-      .poll(() =>
-        page
-          .locator("#video-" + side)
-          .evaluate((v) => v.readyState >= 2 && !v.paused),
-      )
-      .toBe(true);
     await expect(page.locator("#video-" + side)).toHaveAttribute(
       "src",
       new RegExp("examples/" + side + "\\."),

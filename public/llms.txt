@@ -4,9 +4,12 @@
 
 - [Workbench](https://wu-make.github.io/episode-diff/en/): open the simulated handoff or import a pair of trajectories and videos.
 - [Video example](https://wu-make.github.io/episode-diff/en/?view=video) compares sampled sRGB frames, shows per-pixel differences and exports the peak frames.
+- [Real dVRK trajectories](https://wu-make.github.io/episode-diff/en/guide/#rosma) documents two ROSMA Wire Chaser I repetitions, clock alignment and reproducible left-instrument measurements. [Open the comparison](https://wu-make.github.io/episode-diff/en/?example=rosma) or [read the report](https://wu-make.github.io/episode-diff/examples/rosma/report.html).
+- [ROSMA provenance and independent Python reference](https://github.com/wu-make/episode-diff/tree/main/public/examples/rosma) includes raw source links, a CC BY 4.0 credit and row-by-row CSV verification.
+- [Software citation](https://github.com/wu-make/episode-diff/blob/main/CITATION.cff) identifies the software repository and author.
 - [File formats and methods](https://wu-make.github.io/episode-diff/en/guide/): units, anchor times, telemetry interpolation, RGB mean absolute difference, sampling, centre cropping and export formats.
 - [中文工作台](https://wu-make.github.io/episode-diff/) and [中文指南](https://wu-make.github.io/episode-diff/guide/).
 - [Source and README](https://github.com/wu-make/episode-diff): MIT-licensed source, local setup and issue tracker.
 - [Sample telemetry](https://wu-make.github.io/episode-diff/examples/a.csv) and [matching video](https://wu-make.github.io/episode-diff/examples/a.mp4).
 
-Reports are editable Word documents, standalone printable HTML or aligned CSV. Save them to a chosen local folder where supported, or use browser download. The quick guide beside Comparison setup explains the alignment anchor, signal and threshold with an example. The supplied recordings are original simulations of a two-gripper handoff.
+Reports are editable Word documents, standalone printable HTML or aligned CSV. Save them to a chosen local folder where supported, or use browser download. The quick guide beside Comparison setup explains the alignment anchor, signal and threshold. The default handoff uses original simulated recordings. The separate ROSMA example uses measured training trajectories.

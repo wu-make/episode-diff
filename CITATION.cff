@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Please cite RoboRun Diff when you use the software. Cite the ROSMA dataset separately when using its trials."
+type: software
+title: "RoboRun Diff"
+authors:
+  - name: "wu-make"
+    website: "https://github.com/wu-make"
+repository-code: "https://github.com/wu-make/episode-diff"
+url: "https://wu-make.github.io/episode-diff/en/"
+abstract: "A browser workbench for comparing robot demonstrations. Align trajectories or camera recordings, inspect differences over time, and export the sampled results."
+keywords:
+  - robotics
+  - robot trajectory comparison
+  - teleoperation
+  - video frame comparison
+license: MIT

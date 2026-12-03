@@ -39,6 +39,9 @@ function fields(r, a, b, anchor) {
       seconds(r.start) + " — " + seconds(r.end),
     ],
   ];
+  for (const credit of new Set([a.credit, b.credit].filter(Boolean))) {
+    setup.push([t("示例数据来源", "Example data credit"), credit]);
+  }
   const results = [
     [t("时间加权平均偏差", "Time-weighted mean"), val(r.mean)],
     [

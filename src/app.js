@@ -24,6 +24,23 @@ for (const n of document.querySelectorAll("[data-icon]"))
   n.innerHTML = icon(n.dataset.icon);
 const sides = ["a", "b"],
   runs = { a: null, b: null };
+const query = new URLSearchParams(location.search);
+const initialExample =
+  query.get("example") === "rosma"
+    ? "rosma"
+    : query.get("view") === "video"
+      ? "video"
+      : "handoff";
+const languageURL = new URL($("lang-link").href);
+function linkExample(example) {
+  languageURL.search =
+    example === "rosma"
+      ? "?example=rosma"
+      : example === "video"
+        ? "?view=video"
+        : "";
+  $("lang-link").href = languageURL.href;
+}
 let anchors = new Map(),
   result = null,
   range = { start: 0, end: 0 },
@@ -41,6 +58,10 @@ let frameJob = null,
   mapIndex = -1;
 const videos = { a: $("video-a"), b: $("video-b") },
   media = { a: {}, b: {} };
+if (initialExample !== "rosma") {
+  for (const side of sides)
+    videos[side].poster = rootPath + "examples/" + side + "-peak.webp";
+}
 const frameMode = () => $("signal").value === FRAME_KEY;
 const durationFor = (side) =>
   (frameMode() && runs[side]?.videoInfo?.duration) || runs[side]?.duration || 0;
@@ -78,7 +99,6 @@ function mediaPosition(side, force) {
   if (m.deferred && (playing || Math.abs(time - m.posterTime) > 1e-6)) {
     m.deferred = false;
     m.loading = true;
-    v.removeAttribute("poster");
     v.preload = "auto";
     v.src = m.src;
     v.load();
@@ -109,6 +129,12 @@ function mediaPosition(side, force) {
     (distance < 0.002 || sameSeek)
   )
     m.loading = false;
+  if (
+    !m.deferred &&
+    v.hasAttribute("poster") &&
+    (!m.loading || Math.abs(time - m.posterTime) > 0.001)
+  )
+    v.removeAttribute("poster");
   const caption =
     note || (m.loading ? t("正在读取画面…", "Loading video…") : "");
   const overlay = $("media-note-" + side);
@@ -337,7 +363,7 @@ function mount(side, run) {
       (preferAlternate ? run.alternateVideo : run.videoURL) ||
       "",
     alternative: preferAlternate ? run.videoURL : run.alternateVideo,
-    deferred: Boolean(run.demo),
+    deferred: run.posterTime !== undefined,
     posterTime: run.posterTime,
     loading: Boolean(run.blobUrl),
     failed: false,
@@ -370,7 +396,7 @@ function mount(side, run) {
   };
   v.pause();
   v.removeAttribute("poster");
-  if (run.demo) v.poster = rootPath + "examples/" + side + "-peak.webp";
+  if (m.deferred) v.poster = rootPath + "examples/" + side + "-peak.webp";
   v.preload = m.deferred ? "none" : "auto";
   if (m.src && !m.deferred) v.src = m.src;
   else v.removeAttribute("src");
@@ -378,9 +404,19 @@ function mount(side, run) {
   forget(old);
   $("name-" + side).textContent = run.name;
   $("name-" + side).title = run.name;
-  $("source-" + side).textContent = run.demo
-    ? t("交接台模拟示例", "Simulated workbench")
-    : run.format;
+  const source = $("source-" + side);
+  source.textContent =
+    run.example === "handoff"
+      ? t("交接台模拟示例", "Simulated workbench")
+      : run.format;
+  if (run.example === "rosma") {
+    const link = document.createElement("a");
+    link.textContent = "ROSMA · dVRK";
+    link.href = rootPath + t("", "en/") + "guide/#rosma";
+    link.target = "_blank";
+    link.rel = "noopener";
+    source.replaceChildren(link);
+  }
   $("source-" + side).title = run.source;
   $("info-" + side).textContent =
     (run.count
@@ -903,25 +939,29 @@ const importer = createImporter({
 });
 $("open-import").onclick = () => {
   pause();
-  importer(runs.a?.demo || !runs.a ? "a" : "b");
+  importer(runs.a?.example || !runs.a ? "a" : "b");
 };
 for (const s of sides)
   $("replace-" + s).onclick = () => {
     pause();
     importer(s);
   };
-async function demo(showFrames = false) {
+async function demo(example = "handoff") {
   const generation = ++projectVersion;
+  const rosma = example === "rosma";
   $("load-demo").disabled = true;
   notice();
   pause();
   const attempts = await Promise.allSettled(
     sides.map(async (side) => {
-      const name =
-        side === "a"
+      const trial = side === "a" ? "04" : "05";
+      const filePath = rosma ? "rosma/" + trial + ".csv" : side + ".csv";
+      const name = rosma
+        ? "Wire Chaser I · " + trial
+        : side === "a"
           ? t("直接交接", "Direct handoff")
           : t("交接后绕行", "Handoff with detour");
-      const response = await fetch(rootPath + "examples/" + side + ".csv");
+      const response = await fetch(rootPath + "examples/" + filePath);
       if (!response.ok)
         throw new Error(
           t(
@@ -929,16 +969,32 @@ async function demo(showFrames = false) {
             "Could not load the example. Retry or import your own files.",
           ),
         );
-      const file = new File([await response.blob()], side + ".csv", {
-        type: "text/csv",
-      });
+      const file = new File(
+        [await response.blob()],
+        filePath.split("/").pop(),
+        {
+          type: "text/csv",
+        },
+      );
       const info = await request("import", {
         files: [file],
         options: { name },
       });
+      if (rosma)
+        return {
+          ...info,
+          example: "rosma",
+          source: "X07_Wire_Chaser_I_" + trial + ".csv",
+          credit:
+            "ROSMA · Irene Rivas-Blanco, Carlos Pérez-del-Pulgar, Andrea Mariani, Giuseppe Tortora. https://doi.org/10.5281/zenodo.7100542 · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). " +
+            t(
+              "保留原始 PSM1（右）、PSM2（左）XYZ 坐标，时间从各自录制起点计算。",
+              "Original PSM1 (right) and PSM2 (left) XYZ coordinates with time relative to each recording start.",
+            ),
+        };
       return {
         ...info,
-        demo: true,
+        example: "handoff",
         videoInfo: { width: 1120, height: 630, duration: info.count / 24 },
         posterTime: (side === "a" ? 179 : 197) / 24,
         videoURL: rootPath + "examples/" + side + ".mp4",
@@ -957,9 +1013,11 @@ async function demo(showFrames = false) {
   } else {
     for (let i = 0; i < 2; i++) mount(sides[i], attempts[i].value);
     exporter.clear();
-    resetSettings(true);
-    if (showFrames) {
-      $("signal").value = FRAME_KEY;
+    linkExample(example);
+    $("lang-link").removeAttribute("target");
+    resetSettings(!rosma);
+    if (rosma || example === "video") {
+      $("signal").value = rosma ? "leftTip" : FRAME_KEY;
       $("signal").onchange();
     }
     await analyze(true);
@@ -967,8 +1025,12 @@ async function demo(showFrames = false) {
   $("load-demo").disabled = false;
 }
 $("load-demo").onclick = () => {
+  if (!runs.a && !runs.b) {
+    demo(initialExample);
+    return;
+  }
   if (
-    sides.some((s) => runs[s] && !runs[s].demo) &&
+    sides.some((s) => runs[s] && !runs[s].example) &&
     !confirm(
       t(
         "用内置示例替换当前工作台里的录制？",
@@ -977,6 +1039,10 @@ $("load-demo").onclick = () => {
     )
   )
     return;
+  const address = new URL(location.href);
+  address.searchParams.delete("example");
+  address.searchParams.delete("view");
+  history.replaceState(null, "", address);
   demo();
 };
-demo(new URLSearchParams(location.search).get("view") === "video");
+demo(initialExample);

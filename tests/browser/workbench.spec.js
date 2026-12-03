@@ -75,6 +75,15 @@ test("sample markers, transport, threshold and stale reports", async ({
   await page.locator("#next").click();
   await expect(page.locator("#time-a")).toHaveText("00:06.250");
   await page.locator("#play").click();
+  await page.waitForFunction(
+    () =>
+      ["video-a", "video-b"].every((id) => {
+        const video = document.getElementById(id);
+        return video.readyState >= 2 && !video.paused;
+      }),
+    null,
+    { timeout: 20000 },
+  );
   await expect
     .poll(() => page.locator("#video-a").evaluate((v) => v.currentTime), {
       timeout: 4000,

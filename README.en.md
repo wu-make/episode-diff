@@ -4,6 +4,8 @@ Two trials placed the ring on the same peg. On the second try the right gripper 
 
 [Try the trajectories](https://wu-make.github.io/episode-diff/en/) · [Try the camera clips](https://wu-make.github.io/episode-diff/en/?view=video) · [Formats and methods](https://wu-make.github.io/episode-diff/en/guide/) · [简体中文](README.md)
 
+**Try two real dVRK trials.** Open repetitions 04 and 05 of the ROSMA wire-chasing task and click **Peak difference**. At 14.078 s the left instrument positions are 93.19 mm apart. The recordings are aligned at their starts, so the distance reflects both path and timing. Export the paired values and check every row independently in Python. [Compare the trials](https://wu-make.github.io/episode-diff/en/?example=rosma) · [Read the sample report](https://wu-make.github.io/episode-diff/examples/rosma/report.html) · [Source data and reproduction](public/examples/rosma/)
+
 [![Two gripper recordings at their largest right-tip difference, with the aligned plot below the videos](public/preview-en.jpg)](https://wu-make.github.io/episode-diff/en/)
 
 The example follows a ring across a simulated workbench. Both runs place it successfully. A hands it over at 5.50 s and B at 6.25 s. Align those events and the right tool tips reach a **65.08 mm** separation about **1.958 s after the handoff**. Click the value to inspect that moment. The videos and telemetry use the same deterministic kinematics. [Example provenance and renderer](public/examples/provenance.txt)
@@ -67,8 +69,12 @@ npm ci
 npm run dev
 ```
 
-Run `npm test` for parser, trajectory, colour and sampling checks and `npm run build` for the static site in `dist/`. For browser checks, build first, install Chromium with `npx playwright install chromium` and run `npm run test:browser`.
+Run `npm test` for parser, trajectory, colour and sampling checks and `npm run build` for the static site in `dist/`. Browser checks use Python 3.8+ (standard library) to verify each exported ROSMA sample. Build first, install Chromium with `npx playwright install chromium` and run `npm run test:browser`.
 
 All imported files stay in the current browser tab. No account or API key is required. Reloading clears the session. Each run supports up to 200,000 samples, 64 MiB of telemetry and 512 MiB of video. Local codec and frame access depend on the browser and operating system. Decoding failures are reported in the workbench.
+
+## Cite the software and data
+
+Select **Cite this repository** on GitHub to copy the software citation. If you use the wire-chasing trials, cite the ROSMA authors as well. The two trajectory extracts retain the dataset’s CC BY 4.0 license. [Software citation](CITATION.cff) · [ROSMA dataset](https://doi.org/10.5281/zenodo.7100542)
 
 Originally published as Episode Diff, this project keeps its repository and workbench URLs. If RoboRun Diff helped you investigate a run, a GitHub star helps others find it. For a format issue, a header and a few shareable rows are usually enough to start. [Open an issue](https://github.com/wu-make/episode-diff/issues) · [MIT license](LICENSE)
