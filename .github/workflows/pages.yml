@@ -9,7 +9,7 @@ permissions:
 jobs:
   webkit:
     name: Check WebKit on macOS
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,13 +35,18 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:browser
+      - run: npx playwright install --with-deps webkit
+      - name: Check WebKit with Linux media codecs
+        run: npm run test:browser
+        env:
+          EPISODE_BROWSER: webkit
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: dist
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [build, webkit]
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write
