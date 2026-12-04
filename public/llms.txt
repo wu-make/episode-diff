@@ -1,6 +1,6 @@
 # RoboRun Diff (formerly Episode Diff)
 
-> A local browser workbench for robot trajectory comparison and video frame comparison. Two trajectories or two camera clips are sufficient. Import CSV, TSV, MIRA v1/v2 or supported video and align both trials at one event.
+> RoboRun Diff is a local browser workbench for robot trajectory comparison and video frame comparison in imitation learning, teleoperation and surgical robotics research. Select two LeRobot v3 episodes of the same task, bring two CSV, TSV or MIRA recordings, or align two camera clips. Share the result as an editable Word report, standalone HTML or aligned CSV.
 
 - [Workbench](https://wu-make.github.io/episode-diff/en/): open the simulated handoff or import a pair of trajectories and videos.
 - [Video example](https://wu-make.github.io/episode-diff/en/?view=video) compares sampled sRGB frames, shows per-pixel differences and exports the peak frames.
@@ -10,7 +10,7 @@
 - [LeRobot v3 import](https://wu-make.github.io/episode-diff/en/guide/#lerobot) reads a local dataset folder, filters episodes by task and compares the chosen numeric component or camera. The episode index supplies Parquet rows and per-camera MP4 time windows. [Open the importer](https://wu-make.github.io/episode-diff/en/?import=lerobot).
 - [File formats and methods](https://wu-make.github.io/episode-diff/en/guide/): units, anchor times, telemetry interpolation, RGB mean absolute difference, sampling, centre cropping and export formats.
 - [中文工作台](https://wu-make.github.io/episode-diff/) and [中文指南](https://wu-make.github.io/episode-diff/guide/).
-- [Source and README](https://github.com/wu-make/episode-diff): MIT-licensed source, local setup and issue tracker.
+- [Chinese README and source](https://github.com/wu-make/episode-diff) and [English README](https://github.com/wu-make/episode-diff/blob/main/README.en.md) explain the simulated handoff, measured ROSMA trajectories and version-pinned PushT example, with downloads, expected values and local setup.
 - [Sample telemetry](https://wu-make.github.io/episode-diff/examples/a.csv) and [matching video](https://wu-make.github.io/episode-diff/examples/a.mp4).
 
 Reports are editable Word documents, standalone printable HTML or aligned CSV. Save them to a chosen local folder where supported, or use browser download. The quick guide beside Comparison setup explains the alignment anchor, signal and threshold. The default handoff uses original simulated recordings. The separate ROSMA example uses measured training trajectories.

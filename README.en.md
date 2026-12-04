@@ -1,40 +1,59 @@
 # RoboRun Diff · Robot trajectory and video comparison
 
-Two trials placed the ring on the same peg. On the second try the right gripper took a detour. With telemetry, RoboRun Diff measures the distance between the two tool tips. With just two camera clips, it shows which parts of the image changed. Open the workbench, line up the handoffs, then click the peak to inspect that moment.
+Both trials put the ring on the peg. In the second one, the right gripper took a detour. Did it happen before or after the handoff?
 
-[Try the trajectories](https://wu-make.github.io/episode-diff/en/) · [Try the camera clips](https://wu-make.github.io/episode-diff/en/?view=video) · [Formats and methods](https://wu-make.github.io/episode-diff/en/guide/) · [简体中文](README.md)
+Line up the handoffs and scrub both runs together. With telemetry, you can measure how far apart the tool tips were. With just two clips, you can see which parts of the image changed. RoboRun Diff runs in your browser and keeps your recordings on your machine. Use it to review teleoperation demonstrations, imitation learning datasets or repeated surgical robotics bench trials.
 
-**Try two real dVRK trials.** Open repetitions 04 and 05 of the ROSMA wire-chasing task and click **Peak difference**. At 14.078 s the left instrument positions are 93.19 mm apart. The recordings are aligned at their starts, so the distance reflects both path and timing. Export the paired values and check every row independently in Python. [Compare the trials](https://wu-make.github.io/episode-diff/en/?example=rosma) · [Read the sample report](https://wu-make.github.io/episode-diff/examples/rosma/report.html) · [Source data and reproduction](public/examples/rosma/)
+[**▶ Open the workbench**](https://wu-make.github.io/episode-diff/en/)　 [**📂 Import LeRobot v3**](https://wu-make.github.io/episode-diff/en/?import=lerobot)　 [User guide](https://wu-make.github.io/episode-diff/en/guide/) · [简体中文](README.md)
 
-[![Two gripper recordings at their largest right-tip difference, with the aligned plot below the videos](public/preview-en.jpg)](https://wu-make.github.io/episode-diff/en/)
+[![Two synchronized ring handoffs and their pixel difference map. At 1.97 seconds after handoff, the right gripper and ring stand out.](docs/media/handoff-still.png)](docs/media/handoff.gif)
 
-The example follows a ring across a simulated workbench. Both runs place it successfully. A hands it over at 5.50 s and B at 6.25 s. Align those events and the right tool tips reach a **65.08 mm** separation about **1.958 s after the handoff**. Click the value to inspect that moment. The videos and telemetry use the same deterministic kinematics. [Example provenance and renderer](public/examples/provenance.txt)
+A and B are simulated recordings. The workbench computed the right-hand map at the same aligned time. Brighter pixels mark a larger colour change. [Watch the handoff (4-second GIF)](docs/media/handoff.gif) · [Scrub the camera demo](https://wu-make.github.io/episode-diff/en/?view=video)
 
-## Bring two recordings
+## Three comparisons you can reproduce
 
-### A LeRobot v3 dataset
-
-Choose **Import run → LeRobot v3** and select the local folder containing `meta/info.json`. Pick a task, two different episodes, a numeric feature and a shared camera. The workbench reads each episode’s Parquet rows and the selected camera’s interval inside its video shard. You can compare one feature component, inspect frames, or use either input alone. [Open the importer](https://wu-make.github.io/episode-diff/en/?import=lerobot) · [Layout and methods](https://wu-make.github.io/episode-diff/en/guide/#lerobot)
-
-For a reproducible example, open the PushT dataset and choose episodes **1** and **2**. Aligned at their starts, `observation.state[0]` has a time-weighted mean absolute difference of **97.79 native units** across 118 paired times. Switch to the camera to see the pusher and T-shaped block. [PushT revision used here](https://huggingface.co/datasets/lerobot/pusht/tree/7628202a2180972f291ba1bc6723834921e72c19)
-
-### Individual trajectories or clips
-
-1. Select **Import run**, choose A and add its trajectory, its camera clip, or both from that trial. Select **Use this run**, then repeat for B.
-2. Under **Align the runs at**, choose a shared event, the recording start or two manual timestamps. Each anchor is the instant its recording calls time zero. A separate scrubber for each manual timestamp helps locate the same action in the videos.
-3. Under **What to compare**, choose a signal, such as right tool-tip position, gripper opening or video frame difference. Set the threshold and select **Run analysis**. Click the plot, peak or first threshold sample to seek. Space toggles playback. The arrow keys step through actual samples when the workbench background has focus.
-
-Click **Handoff · 0 s** under the timeline to inspect the two handoffs together. The **Quick guide** beside Comparison setup explains the controls in place. On first load, the workbench computes the example and displays two stills from the peak. Playing or moving to another frame loads the corresponding videos.
-
-| Input | What you can compare |
+| Recording | What to look for |
 | --- | --- |
-| Local LeRobot v3 folder | Two episodes of the same task, using a numeric feature component, a shared camera, or both. |
-| MIRA v1 / v2 ZIP or extracted folder | Left and right tool-tip positions, gripper opening and recorded joint angles. |
-| UTF-8 CSV / TSV | One or two XYZ triplets in metres or millimetres, or gripper opening from 0 to 1. Map custom headers in the import dialog. |
-| Two videos, no telemetry | Compare frames from MP4, WebM, M4V or MOV files with a codec supported by your browser. Use the recording start or choose a timestamp in each clip. |
-| Telemetry and synchronized video | Switch between numerical and visual comparisons. Each mode uses its own overlapping interval. The first trajectory sample corresponds to the start of its video. |
+| Ring handoff · telemetry and video | A hands over the ring at 5.50 s and B at 6.25 s. With the handoffs at zero, the first sampled right-tip separation of at least 10 mm occurs at **+0.708 s**. Click **Peak difference** to see the detour, **65.08 mm at +1.958 s**. [Compare the handoffs](https://wu-make.github.io/episode-diff/en/) · [How the example was recorded](public/examples/provenance.txt) |
+| ROSMA Wire Chaser I · measured tool paths | Repetitions 04 and 05 were recorded on the da Vinci Research Kit (dVRK). Aligned at their starts, the left instrument positions are **93.19 mm apart at 14.078 s**. The time-weighted mean over the 15.778 s overlap is **61.11 mm**. Starting position, path and pace all contribute to the distance. [Compare the trials](https://wu-make.github.io/episode-diff/en/?example=rosma) · [Read the exported report](https://wu-make.github.io/episode-diff/examples/rosma/report.html) |
+| PushT · LeRobot v3 | Pick episodes **1** and **2** from the linked revision. Align at the starts and compare the first component of `observation.state`. The time-weighted mean absolute difference across 118 paired times is **97.79 in the dataset’s own units**. Switch to `observation.image` to see what the pusher and block were doing. [Get this PushT revision](https://huggingface.co/datasets/lerobot/pusht/tree/7628202a2180972f291ba1bc6723834921e72c19) |
 
-A minimal single-arm trajectory looks like this. Put an event on the row where it occurs. Sample times must increase strictly.
+<details>
+<summary>See the full workbench</summary>
+
+![The workbench with two recordings, a shared playback timeline, alignment controls and a clickable tool-tip distance plot.](public/preview-en.jpg)
+
+</details>
+
+## Bring your own recordings
+
+For individual files, choose **Import run**, add A’s files, give the trial a name if you like, and select **Use this run**. Repeat for B. The LeRobot importer lets you pick both episodes in one go.
+
+| What you have | How to open it |
+| --- | --- |
+| **Local LeRobot v3 dataset** | Select the root containing `meta/info.json`, a task and two different episodes. Pick a numeric feature, a shared camera, or both. The workbench reads the Parquet row ranges and the selected camera’s time windows from the episode index. Episodes can share an MP4. |
+| **CSV / TSV telemetry** | Drop one UTF-8 table into A and one into B. Compare XYZ or gripper opening for one or both arms. Map your time, XYZ, opening and optional event headers under **CSV columns and units**. Times can be seconds or milliseconds, coordinates metres or millimetres. |
+| **MIRA v1 / v2 recording** | Select a ZIP, its extracted folder or the trajectory JSONL. Align on events such as grasp or release. Compare tool-tip positions, gripper openings and up to seven recorded joint angles per arm. |
+| **Two camera clips** | Select a video for each side, then locate the same action in both clips. MP4, WebM, M4V and MOV work with a codec your browser can decode. |
+| **Telemetry and synchronized video** | Add the same trial’s trajectory and video to each side. You can also attach the video later. The first trajectory sample should correspond to the start of its video. Each comparison uses the overlap of its own inputs. |
+
+For Hugging Face’s LeRobotDataset v3.0 format, scalar and one-dimensional numeric features such as `observation.state` and `action` are compared one component at a time in native units. Camera comparison reads external files declared as `video`. For an `image` column stored inside Parquet, export it as a clip first and use the two-video workflow. [Supported LeRobot layout](https://wu-make.github.io/episode-diff/en/guide/#lerobot)
+
+<details>
+<summary>Download the PushT example (about 7.7 MB)</summary>
+
+With the Hugging Face CLI installed, run this command. In **Import run → LeRobot v3**, select the new `pusht` folder.
+
+```sh
+hf download lerobot/pusht --repo-type dataset --revision 7628202a2180972f291ba1bc6723834921e72c19 --local-dir pusht
+```
+
+</details>
+
+<details>
+<summary>See a minimal CSV or download a matched pair of practice files</summary>
+
+Times must increase strictly. This example records one arm in metres, with an optional `event` on the row where the grasp occurred.
 
 ```csv
 t_s,right_x_m,right_y_m,right_z_m,event
@@ -43,33 +62,44 @@ t_s,right_x_m,right_y_m,right_z_m,event
 0.10,0.105,0.198,0.301,
 ```
 
-Try the complete [reference CSV](https://wu-make.github.io/episode-diff/examples/a.csv) and its [matching MP4](https://wu-make.github.io/episode-diff/examples/a.mp4).
+[A trajectory](https://wu-make.github.io/episode-diff/examples/a.csv) · [A video](https://wu-make.github.io/episode-diff/examples/a.mp4)　 [B trajectory](https://wu-make.github.io/episode-diff/examples/b.csv) · [B video](https://wu-make.github.io/episode-diff/examples/b.mp4)
 
-## When the camera is all you have
+</details>
 
-For an insertion task, align both clips at the moment of contact. Select **Video frame difference** and run the comparison. Click a peak to return to both camera views. Drag the timeline to see where the changed pixels lie at another sampled time.
+## Align, replay and inspect
 
-![Actual video report showing the sampled difference curve, the two peak frames and a map highlighting the ring and right gripper](public/frame-comparison.png)
+1. **Choose time zero.** An alignment anchor is the instant each run calls zero. Use the recording starts, a shared labelled event, or a separate manual timestamp in each clip. Repeated events are paired by occurrence. Negative times precede the anchor.
+2. **Choose a signal.** A signal is the quantity you want to compare, such as right tool-tip position, gripper opening, a joint angle or video frame difference. Set a threshold in that signal’s units and select **Run analysis**. Click the plot, peak or first sample at threshold to seek both runs together.
+3. **Follow the path.** For tip position, open **Tool-tip path overlay** and switch between XY, XZ and YZ. Clicking a point seeks to that time. The overlay opens automatically for two trajectory-only runs. Use the timeline to return to zero, Space to play or pause, and the arrow keys to step through samples when the workbench has focus. Playback speeds are 0.25×, 0.5×, 1× and 2×.
 
-The wider view is centre-cropped to the narrower aspect ratio. Both frames are resized to the same grid, at most 256 pixels on the long edge, with transparency composited on black. The score is the mean absolute difference over pixels and the three 8-bit sRGB channels, divided by 255 and expressed as a percentage. Black against white scores 100%. Red against black scores 33.33%. [Definition of mean absolute error](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.mean_absolute_error.html)
+The **Quick guide** beside Comparison setup explains the controls in place. After changing a signal, anchor or threshold, run the analysis again to export the new results. You can cancel video sampling and restart at a lower rate. The handoff demo loads the trajectories and two peak stills first. Playing or seeking to another frame loads the videos.
 
-Request 1, 4 or 12 pairs per second. The grid covers the shared interval, includes zero and both ends, and uses at most 241 pairs. The time-weighted mean uses trapezoidal integration. A peak or a threshold crossing is a sampled observation. Brief changes between samples can be missed. Camera motion, exposure, backgrounds and compression all affect the score. Use the same browser and camera setup for repeat measurements.
+### How the measurements work
 
-## Reading the trajectory comparison
+- **Trajectories.** Over the shared interval, the workbench linearly interpolates on the union of both sets of sample times, including zero and both ends. Tool-tip separation is the 3D Euclidean distance in a shared coordinate frame, in mm. Gripper opening uses the absolute difference of the 0–1 openings, in percentage points. MIRA joint angles use the absolute difference of the supplied unwrapped angles in degrees. Both runs need the same angle convention.
+- **Gaps.** Missing values, skipped MIRA slots, scene changes and gaps longer than three median sample intervals break the curve. The mean uses trapezoidal time weights over valid intervals. The peak and first sample at threshold refer to times actually compared.
+- **Video.** The wider view is centre-cropped to the shared aspect ratio. Both frames are resized to one grid, at most 256 pixels on the long edge, with transparency composited on black. The mean absolute difference over pixels and three 8-bit sRGB channels (RGB MAE) is divided by 255 and expressed as a percentage. Black against white scores 100%, black against red 33.33%. Choose 1, 4 or 12 pairs per second, up to 241 pairs including zero and the endpoints. The mean is time-weighted. Short changes can fall between samples. Lighting, camera position and compression affect the score. [See the peak frames and difference map from an actual report](public/frame-comparison.png)
 
-Position difference is the 3D Euclidean distance between corresponding tips in a shared coordinate frame. Opening difference is expressed in percentage points. Joint difference uses the absolute difference of the supplied angles in degrees. Both recordings need the same joint convention and angle unwrapping.
+## Take the comparison back to your lab notes
 
-The workbench compares the overlapping interval on the union of sample times, including the anchors and endpoints. Values are linearly interpolated. The mean is a trapezoidal time-weighted average over valid intervals. Missing values, skipped MIRA slots, scene changes and gaps above three median sample intervals are excluded from that average. Threshold times identify the first valid sampled value meeting the limit.
+| Export | What’s in the file |
+| --- | --- |
+| **Word (.docx)** | An editable report with the alignment, metrics, plot and your notes. Leave the path overlay open to include the chosen projection. Video reports include both original peak frames and their difference map. |
+| **Standalone HTML** | The same text and figures in one file. Open it offline, share it with a colleague, or print to PDF from the browser. [Open a sample report](https://wu-make.github.io/episode-diff/examples/rosma/report.html) |
+| **Aligned CSV** | Each row records the aligned time, both source clocks, difference and threshold. Trajectory rows include validity and continuity flags, with units in names such as `threshold_mm`. Video rows include the grid size and requested rate. LeRobot exports identify the task, episodes and feature or camera. Video rows also give the seek times in the shared MP4. |
 
-Open **Tool-tip path overlay** to see both paths in the XY, XZ or YZ plane. Clicking a path point seeks both runs. The overlay opens automatically for a pair of trajectory-only runs. Leave it open to include the selected projection in a Word or HTML report.
+Under **Export report → Save location**, choose a lab folder to reuse in the current tab. Repeated saves append `(2)`, `(3)` and so on. If your browser offers **Browser download**, its download settings can prompt for a destination, or you can use **Save link as** after export. Reloading clears the imported recordings. Export anything you want to keep first.
 
-**Export report** downloads an editable Word document, a standalone HTML report with an embedded plot, or a CSV of sampled differences. Video reports include the peak frames and their difference map. Video CSV records both clip times, the RGB score, threshold, grid size and requested sampling rate. Telemetry CSV includes source timestamps, validity flags and the chosen threshold with its unit in the column name, such as `threshold_mm`. The HTML file opens offline and prints to PDF from a browser.
+## Reproduce the numbers and run locally
 
-For repeated exports, use **Choose folder** under **Save location**, then **Save to folder**. The tab reuses the chosen destination and adds `(2)`, `(3)` and so on to duplicate names. Browsers that offer **Browser download** alone can still prompt for a destination through their download settings. You can also use **Save link as** on the link that appears after export.
+The ROSMA example includes both extracted trajectories and an independent Python reference. Python 3.8+ and its standard library can reproduce all 1,579 paired times offline. If you exported a CSV with the default ROSMA settings, substitute its path in the second command to check the timestamps, distances and continuity flags row by row. [Data sources and reproduction notes](public/examples/rosma/)
 
-## Run it locally
+```sh
+python public/examples/rosma/reproduce.py
+python public/examples/rosma/reproduce.py --export rosma.csv
+```
 
-Use Node.js 22.12 or newer.
+Local development uses Node.js 22.12+. The built site can run on a static host.
 
 ```sh
 git clone https://github.com/wu-make/episode-diff.git
@@ -78,12 +108,12 @@ npm ci
 npm run dev
 ```
 
-Run `npm test` for parser, trajectory, colour and sampling checks and `npm run build` for the static site in `dist/`. Browser checks use Python 3.8+ (standard library) to verify each exported ROSMA sample. Build first, install Chromium with `npx playwright install chromium` and run `npm run test:browser`.
+`npm test` covers parsers, units, interpolation, gaps and RGB arithmetic. `npm run build` writes the static site to `dist/`. After building, run `npx playwright install chromium` and `npm run test:browser` to check clips with known pixel values and files exported through the workbench. [![Main branch tests and publication](https://github.com/wu-make/episode-diff/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/wu-make/episode-diff/actions/workflows/pages.yml)
 
-All imported files stay in the current browser tab. No account or API key is required. Reloading clears the session. Individual recordings support up to 200,000 samples, 64 MiB of telemetry and 512 MiB of video. LeRobot reads the chosen episode and feature (up to 200,000 rows and 4 million values per episode) and seeks in the shared camera file. Local codec and frame access depend on the browser and operating system. Decoding failures are reported in the workbench.
+Individual recordings support up to 200,000 samples, 64 MiB of telemetry and 512 MiB of video per run. LeRobot reads the selected episode and feature, up to 200,000 rows and 4 million values per episode. The site runs without an account, backend or API key. Local video decoding depends on the browser and operating system.
 
-## Cite the software and data
+## Citation and feedback
 
-Select **Cite this repository** on GitHub to copy the software citation. If you use the wire-chasing trials, cite the ROSMA authors as well. The two trajectory extracts retain the dataset’s CC BY 4.0 license. [Software citation](CITATION.cff) · [ROSMA dataset](https://doi.org/10.5281/zenodo.7100542)
+The code is MIT-licensed. Select **Cite this repository** on GitHub to copy the software citation. When using the two ROSMA trajectories, also credit the dataset authors under CC BY 4.0. [Software citation](CITATION.cff) · [ROSMA dataset](https://doi.org/10.5281/zenodo.7100542) · [MIT license](LICENSE)
 
-Originally published as Episode Diff, this project keeps its repository and workbench URLs. If RoboRun Diff helped you investigate a run, a GitHub star helps others find it. For a format issue, a header and a few shareable rows are usually enough to start. [Open an issue](https://github.com/wu-make/episode-diff/issues) · [MIT license](LICENSE)
+If RoboRun Diff helped you track down a difference in a demonstration, a **Star** is welcome. For import issues, a header, a few shareable rows and the result you expected are a good starting point. The project was originally published as Episode Diff and keeps its original URLs. [Open an issue](https://github.com/wu-make/episode-diff/issues)

@@ -3,4 +3,5 @@
 *.webm binary
 *.jpg binary
 *.png binary
+*.gif binary
 *.parquet binary

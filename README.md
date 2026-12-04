@@ -1,47 +1,61 @@
 # RoboRun Diff · 机器人轨迹与视频对照
 
-两次实验都把圆环放到了目标位置。右夹爪在第二次多走的那段路，发生在交接前还是交接后？
+两次实验都把圆环放到了目标位置。第二次，右夹爪多绕了一段。这段弯路发生在交接前，还是交接后？
 
-有轨迹时，RoboRun Diff 能算出两次操作的末端相距多少毫米。只有相机录像时，也可以选中交接那一刻，把两个画面相减，看变化落在夹爪、工件还是背景上。适合复核遥操作示范、模仿学习数据和同一任务的重复实验。文件直接在自己的浏览器里读取。
+把两条录制停在同一个动作，就能沿时间轴查到答案。有轨迹可以量出末端相距多少毫米，只有录像也可以看出哪一块画面变了。适合复核遥操作示范、模仿学习数据和手术机器人台架实验。文件在自己的浏览器里处理，无需注册或安装软件。
 
-[试轨迹对照](https://wu-make.github.io/episode-diff/) · [试视频画面对照](https://wu-make.github.io/episode-diff/?view=video) · [数据格式与使用指南](https://wu-make.github.io/episode-diff/guide/) · [English README](README.en.md)
+[**▶ 打开工作台**](https://wu-make.github.io/episode-diff/)　 [**📂 导入 LeRobot v3**](https://wu-make.github.io/episode-diff/?import=lerobot)　 [使用指南](https://wu-make.github.io/episode-diff/guide/)
 
-**直接看真机数据。** 打开 ROSMA 的两次 dVRK 穿线练习，点「最大偏差」，就会停在第 14.078 秒。此时两次录制中的左侧器械末端相距 93.19 mm。两段按各自的录制起点对齐，动作节奏和起始位姿都会影响这个距离。可以带走原始出处、逐点对照的 CSV 和一份完整的报告。[打开真机对照](https://wu-make.github.io/episode-diff/?example=rosma) · [看示例报告（英文）](https://wu-make.github.io/episode-diff/examples/rosma/report.html) · [用 Python 独立复算](public/examples/rosma/)
+Robot trajectory comparison and video frame comparison for imitation learning and teleoperation. [Read in English →](README.en.md)
 
-[![工作台中并排播放两次夹爪交接，下方曲线标出了末端距离最大的时刻](public/preview.jpg)](https://wu-make.github.io/episode-diff/)
+[![两次圆环交接的同步画面及像素差异图。交接后 1.97 秒，亮部集中在右夹爪和圆环。](docs/media/handoff-still.png)](docs/media/handoff.gif)
 
-## 在哪一刻分开了
+A、B 是两条仿真录制。右图是工作台在同一对齐时刻算出的像素差异，越亮表示颜色变化越大。[回放交接前后（约 4 秒 GIF）](docs/media/handoff.gif) · [自己拖动视频时间轴](https://wu-make.github.io/episode-diff/?view=video)
 
-A 在 5.50 秒完成交接，B 在 6.25 秒完成同一个动作。对齐后，右侧末端在交接后约 1.958 秒相距 **65.08 mm**。点「首次达到阈值」可以回到距离刚达到 10 mm 的采样点。用左右方向键往前、往后看，空格播放或暂停。时间轴上的负数表示锚点之前。
+## 从一组有答案的实验开始
 
-工作台打开时会读取轨迹、计算示例结果，并显示峰值处的两张视频帧。开始播放或移到另一帧时才加载对应视频。两次交接都是本项目制作的仿真录制，运动、相机和生成脚本随仓库提供。 [示例生成说明](public/examples/provenance.txt)
-
-## 用自己的文件
-
-### LeRobot v3 数据集
-
-已有 LeRobot 数据集时，点「导入录制 → LeRobot v3」，选含有 `meta/info.json` 的本地根目录。先选任务，再选两条不同的 episode、数值字段和共同相机。选好就能回放和导出，共用一个 MP4 的连续录制也会按各自的片段打开。[直接打开导入窗口](https://wu-make.github.io/episode-diff/?import=lerobot) · [文件布局与计算方法](https://wu-make.github.io/episode-diff/guide/#lerobot)
-
-想试现成的数据，可以下载 Hugging Face 上的 PushT。选 episode **1** 和 **2**、`observation.state[0]`，按录制起点对齐。在 118 个配对时刻，这个分量的时间加权平均绝对差为 **97.79 原单位**。切换到「视频画面差异」，可以检查同一实验时段内 T 形块和推动器的位置。数值与视频都在本机读取。[本例所用的 PushT 版本](https://huggingface.co/datasets/lerobot/pusht/tree/7628202a2180972f291ba1bc6723834921e72c19)
-
-### 单独的轨迹或视频
-
-1. 打开「导入录制」，把第一次实验放进 A，第二次放进 B。每次可以只选轨迹、只选视频，或者一起选本次实验的轨迹和同步视频。
-2. 在「按哪个动作对齐」里选两次都有的动作。这个动作在各自录制里的时刻就是**对齐锚点**。没有事件标记时，可以选录制起点，也可以手动给 A、B 各定一个时刻。
-3. 在「比较哪项数据」里选**比较通道**，例如右侧末端位置、夹爪开度或视频画面差异。比较位置前，先确认两次录制使用同一坐标系。填好提醒阈值，点「运行分析」。点击曲线、峰值或首次达到阈值的时刻，两段画面会一起定位。
-
-时间轴下的「交接 · 0 s」能把两段画面一起带回交接时刻。设置标题旁的「说明书」可以随时打开，看完仍在原来的回放位置。
-
-| 手里有什么 | 怎样打开 |
+| 实验 | 打开后看哪里 |
 | --- | --- |
-| LeRobot v3 本地目录 | 同一任务选两条 episode，比较指定数值分量、同一相机的画面，或只使用其中一种。 |
-| MIRA v1 / v2 录制 | 直接选 ZIP，或选解压后的文件夹。可比较左右末端、夹爪开度及记录的关节角。 |
-| 只有相机录像 | 每次选一个视频，按起点或手动时间对齐。可选本机浏览器能解码的 MP4、WebM、M4V、MOV。 |
-| 只有 CSV / TSV 轨迹 | 直接导入两份表格。比较左右末端的位置、夹爪开度，点击路径上的点可以查看对齐时间。 |
-| 同步视频和轨迹 | 每次把两者一起选中。在同一对录制上既能查数据，也能查画面。轨迹和视频各按自己的重合时段计算。 |
-| 列名跟示例不同 | 展开「CSV 列与单位」，指定时间、XYZ、夹爪和动作列。单臂轨迹可以映射到右侧通道。 |
+| 仿真圆环交接 · 轨迹和视频 | A 在 5.50 秒交接，B 在 6.25 秒交接。将交接设为零点，右侧末端首次达到 10 mm 阈值的采样时刻是 **+0.708 秒**。点击「最大偏差」，两段回放会停在 **+1.958 秒**，此时相距 **65.08 mm**。[复查交接](https://wu-make.github.io/episode-diff/) · [录制来源](public/examples/provenance.txt) |
+| ROSMA 穿线练习 · 真机轨迹 | da Vinci Research Kit（dVRK）的第 04、05 次练习，按各自录制起点对齐。左侧器械在 **14.078 秒**相距 **93.19 mm**。15.778 秒重合时段内的时间加权均值为 **61.11 mm**。这个距离同时反映起始位姿、路径和动作节奏。[看真机轨迹](https://wu-make.github.io/episode-diff/?example=rosma) · [看导出的报告](https://wu-make.github.io/episode-diff/examples/rosma/report.html) |
+| PushT · LeRobot v3 | 选择这个版本的 episode **1** 和 **2**，按录制起点比较 `observation.state` 的第一个分量。118 个配对时刻的时间加权平均绝对差是 **97.79**，单位沿用数据集。切到 `observation.image`，可以看两次推块的画面。[下载本例数据](https://huggingface.co/datasets/lerobot/pusht/tree/7628202a2180972f291ba1bc6723834921e72c19) |
 
-最小的三维轨迹可以这样写。时间严格递增，坐标以米计。可选的 `event` 写在动作发生的那一行。如果同时导入录像，第一条轨迹记录应对应视频起点。
+<details>
+<summary>查看完整工作台</summary>
+
+![工作台并排显示两条录制，下方有回放时间轴、对齐设置和可点击的末端距离曲线。](public/preview.jpg)
+
+</details>
+
+## 把自己的两条录制放进来
+
+单独的文件从「导入录制」打开。给 A 选好文件，可填实验名称，点「使用这段录制」，然后同样设置 B。LeRobot 目录可以一次选好两条。
+
+| 手里有什么 | 怎么比较 |
+| --- | --- |
+| **LeRobot v3 本地数据集** | 选择含 `meta/info.json` 的根目录，再选同一任务的两条 episode。可选一个数值字段、一台共同相机，或者两者都选。工作台从 Parquet 索引取对应行和每台相机的时间窗口，两条录制共用一个 MP4 也可以直接打开。 |
+| **CSV / TSV 轨迹** | 为 A、B 各拖入一份 UTF-8 表格。可比较单臂或双臂的 XYZ 和夹爪开度。列名不同，就在「CSV 列与单位」里指定时间、坐标、开度和可选动作列。支持秒、毫秒和米、毫米。 |
+| **MIRA v1 / v2 录制** | 选 ZIP、解压目录或轨迹 JSONL。可按抓取、释放等事件对齐，比较左右末端、夹爪，以及每臂最多 7 个已记录的关节角。 |
+| **只有两段录像** | A、B 各选一个视频，再找一个共同动作。支持本机浏览器能解码的 MP4、WebM、M4V 和 MOV。 |
+| **同步轨迹和视频** | 将同次实验的轨迹和视频一起放入 A，另一组放入 B。也可稍后补视频。第一条轨迹记录应对应视频起点，数值和画面各按自己的重合时段分析。 |
+
+对于 Hugging Face 的 LeRobotDataset v3.0 格式，`observation.state`、`action` 等标量或一维数值字段逐分量比较，保留数据集的原单位。相机支持元数据标为 `video` 的外部视频。使用内嵌在 Parquet 的 `image` 列时，可以先把它导出成视频，再走双视频入口。[LeRobot 文件布局与支持范围](https://wu-make.github.io/episode-diff/guide/#lerobot)
+
+<details>
+<summary>下载上面用的 PushT 数据集（约 7.7 MB）</summary>
+
+装有 Hugging Face CLI 时，运行下面的命令。完成后在「导入录制 → LeRobot v3」选择新建的 `pusht` 目录。
+
+```sh
+hf download lerobot/pusht --repo-type dataset --revision 7628202a2180972f291ba1bc6723834921e72c19 --local-dir pusht
+```
+
+</details>
+
+<details>
+<summary>看一份最小 CSV，或下载两套成对的练习文件</summary>
+
+时间严格递增。下面是一条单臂轨迹，坐标以米计，在动作发生的那一行写入可选的 `event`。
 
 ```csv
 t_s,right_x_m,right_y_m,right_z_m,event
@@ -50,37 +64,44 @@ t_s,right_x_m,right_y_m,right_z_m,event
 0.10,0.105,0.198,0.301,
 ```
 
-拿现成的文件试导入，也可以从这两组开始。 [A 的 CSV](https://wu-make.github.io/episode-diff/examples/a.csv) · [A 的视频](https://wu-make.github.io/episode-diff/examples/a.mp4) · [B 的 CSV](https://wu-make.github.io/episode-diff/examples/b.csv) · [B 的视频](https://wu-make.github.io/episode-diff/examples/b.mp4)
+[A 轨迹](https://wu-make.github.io/episode-diff/examples/a.csv) · [A 视频](https://wu-make.github.io/episode-diff/examples/a.mp4)　 [B 轨迹](https://wu-make.github.io/episode-diff/examples/b.csv) · [B 视频](https://wu-make.github.io/episode-diff/examples/b.mp4)
 
-## 手里只有两段视频
+</details>
 
-例如，两次插接都成功了，但第二次在接近插座时似乎多晃了一下。把两段录像放进 A、B，手动把两边调到插头接触插座的时刻，选「视频画面差异」并运行分析。点峰值回看两幅原画，再看下面的黑白差异图。越亮的位置，颜色变化越大。
+## 对齐、回放和找出差异
 
-![示例视频报告的曲线和峰值画面。A、B 的右夹爪走了不同的路径，差异图的亮部集中在圆环和右侧夹爪。](public/frame-comparison.png)
+1. **选零点。**「对齐锚点」就是两边都认作零秒的那一刻。可选录制起点、同名事件，或分别拖动 A、B 找到同一个动作。同名动作出现多次时可按出现顺序选。时间轴上的负数表示动作之前。
+2. **选要量的东西。**「比较通道」是本次要检查的一项数据，例如右侧末端、夹爪开度、某个关节或视频画面。按通道单位填写阈值，点「运行分析」。点曲线、最大偏差或「首次达到阈值」，两段录制会一起跳转。
+3. **看它怎么走到这里。** 比较末端时可展开「末端轨迹叠加」，在 XY、XZ、YZ 三个平面间切换，点路径定位到对应时刻。只有轨迹时会自动展开。时间轴可回到零点，空格播放或暂停，左右方向键逐采样点移动。支持 0.25×、0.5×、1× 和 2× 回放。
 
-比较时，较宽的一路会按中心裁到共同宽高比，两幅图等比缩到同一网格，长边最多 256 像素。用 8 位 sRGB 计算每个像素的红、绿、蓝绝对差并取平均，再除以 255，写成百分比。满幅黑对白是 100%，黑对纯红是 33.33%。透明区域按黑底合成。 [平均绝对误差的定义](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.mean_absolute_error.html)
+设置旁的「说明书」可以原地查看。更改通道、锚点或阈值后，重新运行分析即可导出新结果。视频取样也可以中途取消，调低频率再跑。首次打开交接示例会先显示轨迹结果和峰值处的两张静帧，播放或查看另一帧时才加载视频。
 
-可以选择每秒 1、4 或 12 对画面。工作台在重合时段内等距采样，保留对齐零点和两端，最多 241 对。均值按实际时间间隔做梯形加权。峰值、首次达到阈值都指采到的时刻，两个采样点之间的短动作可能漏掉。想复核细微差异，尽量使用同一机位、光照和浏览器。机位变化、曝光和视频压缩也会进入像素分数。
+### 这些数值怎么算
 
-## 轨迹数值怎样读
+- **轨迹。** 在两段录制的重合时段，取双方采样时刻的并集，补入对齐零点和两端，做线性插值。同一坐标系中的末端用三维欧氏距离（mm），0–1 的夹爪开度用绝对差（百分点）。MIRA 关节用原始展开角度的绝对差（°），比较前需确认两次使用相同的角度约定。
+- **断点。** 空值、MIRA 跳帧或场景切换，以及超过中位采样间隔三倍的空档会断开曲线。平均偏差按有效时长做梯形积分。峰值、首次达到阈值都是实际比较过的采样时刻。
+- **视频。** 先将较宽画面居中裁到共同宽高比，再缩放到同一网格，长边最多 256 像素，透明区域按黑底合成。对每个像素的 8 位 sRGB 三通道求平均绝对差（RGB MAE），除以 255 后写成百分比。满幅黑对白是 100%，黑对纯红是 33.33%。可选每秒 1、4 或 12 对，保留零点和两端，最多 241 对，均值按时间加权。短于取样间隔的动作可能漏掉，光照、机位和压缩也会影响分数。[看实际视频报告中的峰值帧和差异图](public/frame-comparison.png)
 
-只分析两段录制的重合时段。在两条轨迹采样时刻的并集上做线性插值，同时保留锚点和重合区间的端点。末端偏差是三维欧氏距离（mm），夹爪差是开度的绝对差（百分点），MIRA 关节差按原始展开角度直接相减取绝对值（°）。
+## 把结果带回实验记录
 
-平均偏差按有效时长做梯形积分。空值、MIRA 跳帧或场景切换，以及超过该段中位采样间隔三倍的空档，都会断开曲线。「有效对比时长」只累计两侧都有连续数据的区间。「首次达到阈值」定位的是第一个满足条件的有效采样时刻。
-
-比较末端位置时，展开「末端轨迹叠加」，可以从 XY、XZ 或 YZ 平面看两次操作各自走过的路。点路径上的位置会同步定位视频。只有轨迹文件时，工作台会自动展开这一视图。保持展开并导出 Word 或 HTML，报告也会附上所选投影。
-
-| 导出 | 里面有什么 |
+| 导出 | 可以带走什么 |
 | --- | --- |
-| Word（.docx） | 可编辑的设置、结果、备注和曲线。视频报告还附峰值那一对画面和差异图。 |
-| 独立 HTML | 含内嵌图表，下载后能离线打开，也可通过浏览器打印成 PDF。 |
-| 逐点 CSV | 轨迹模式写入两段时钟、源时间、差值、连续标志和本次阈值。阈值列名标明单位，例如 `threshold_mm`。视频模式写入两路视频时间、RGB 差异、阈值、采样尺寸和目标频率。 |
+| **Word（.docx）** | 可编辑的报告，含对齐设置、指标、曲线和自己的备注。末端轨迹叠加打开时会附上所选投影。视频报告附峰值时刻的 A、B 原帧和差异图。 |
+| **独立 HTML** | 同样的图文嵌在一个文件里，可离线打开，发给同事，也可从浏览器打印成 PDF。[打开报告样本](https://wu-make.github.io/episode-diff/examples/rosma/report.html) |
+| **逐点 CSV** | 每行保留对齐时间、两边各自的时间、差值和阈值。轨迹有有效性与连续性标记，`threshold_mm` 等列名标明单位。视频有采样尺寸和目标频率。LeRobot 另带任务、episode 编号与字段或相机来源，视频还保留共享 MP4 中的实际取帧时间。 |
 
-想把几次对照保存在同一处，在「导出报告」的「保存位置」旁点「选择文件夹」，选好实验目录，再点「保存到文件夹」。当前标签页会记住这个目录。重复导出时，文件名会加上 `(2)`、`(3)`。在只提供「浏览器下载」的浏览器里，开启下载设置中的「每次询问保存位置」，或右键导出后出现的文件链接另存。
+要把结果归到某个实验目录，在「导出报告 → 保存位置」选择文件夹。当前标签页会记住它，重复导出自动加 `(2)`、`(3)`。只提供「浏览器下载」时，可开启浏览器的「每次询问保存位置」，或将导出后的文件链接另存。刷新会清空当前录制，需要保留的结果请先导出。
 
-## 本地运行
+## 复算与本地运行
 
-使用 Node.js 22.12+。安装依赖后，启动开发服务器。
+ROSMA 示例附有两份原始来源的轨迹摘录和独立 Python 脚本。用 Python 3.8+ 标准库即可离线复算 1,579 个配对时刻。若已导出这组对照的 CSV，将第二行的文件名换成自己的路径，便可逐行核对时钟、距离和连续标记。[数据出处与复算说明](public/examples/rosma/)
+
+```sh
+python public/examples/rosma/reproduce.py
+python public/examples/rosma/reproduce.py --export rosma.csv
+```
+
+本地开发需要 Node.js 22.12+。网站也可以作为静态文件部署。
 
 ```sh
 git clone https://github.com/wu-make/episode-diff.git
@@ -89,12 +110,12 @@ npm ci
 npm run dev
 ```
 
-`npm test` 检查解析、单位换算、对齐、缺失区间、RGB 差值和取样边界。浏览器测试使用带已知答案的短片，读取实际导出的文件并核对数值和图像。`npm run build` 输出可静态托管的 `dist/`。完整浏览器测试会用 Python 3.8+ 标准库逐行复算真机示例的 CSV 导出。先构建，再运行 `npx playwright install chromium` 和 `npm run test:browser`。
+`npm test` 检查解析、单位、插值、缺失区间和 RGB 计算。`npm run build` 生成 `dist/`。构建后运行 `npx playwright install chromium` 和 `npm run test:browser`，会用已知像素值的短片及实际导出的文件检查结果。[![主分支测试与发布状态](https://github.com/wu-make/episode-diff/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/wu-make/episode-diff/actions/workflows/pages.yml)
 
-网站无需账号、后端或 API 密钥。用户文件在当前标签页内处理，刷新后需要重新导入。独立录制每段最多 200,000 个采样点、64 MiB 轨迹和 512 MiB 视频。LeRobot 按所选 episode 和字段读取。每条最多 200,000 行、400 万个数值，共用的视频文件可按时间窗口读取。浏览器和系统的解码能力决定哪些本地视频可以读取。文件损坏或无法取帧时，工作台会显示原因。
+独立录制每段上限为 200,000 个采样点、64 MiB 轨迹和 512 MiB 视频。LeRobot 按所选 episode 和字段读取，每条上限为 200,000 行、400 万个数值。部署无需后端或 API 密钥。视频能否解码取决于浏览器和操作系统。
 
-## 引用
+## 引用与反馈
 
-在 GitHub 仓库首页选择 **Cite this repository**，可以复制软件引用。使用穿线示例时，请另行引用 ROSMA 的数据作者。两份轨迹沿用 CC BY 4.0 许可。[软件引用信息](CITATION.cff) · [ROSMA 数据集](https://doi.org/10.5281/zenodo.7100542)
+软件采用 MIT 许可。GitHub 首页的 **Cite this repository** 提供软件引用。使用两份 ROSMA 轨迹时请另行引用数据作者，轨迹沿用 CC BY 4.0。[软件引用](CITATION.cff) · [ROSMA 数据集](https://doi.org/10.5281/zenodo.7100542) · [MIT 许可](LICENSE)
 
-项目原名 Episode Diff，原有仓库和工作台地址继续使用。如果它帮你找到了一处录制差异，欢迎点个 Star。遇到读不进来的格式，可以在 Issue 里贴出表头、几行可以公开的数据，以及你期望看到的结果。 [提交反馈](https://github.com/wu-make/episode-diff/issues) · [MIT 许可](LICENSE)
+如果它帮你找到了某次示范里的一处偏差，欢迎点个 **Star**。遇到读不进来的录制，贴一行表头、几行方便公开的数据和预期结果，就能帮我们复现。项目原名 Episode Diff，原地址沿用至今。[提交 Issue](https://github.com/wu-make/episode-diff/issues)
