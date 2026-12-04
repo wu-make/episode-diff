@@ -947,6 +947,7 @@ let datasetImporter;
 async function openLeRobot(files) {
   pause();
   try {
+    if (datasetImporter) return datasetImporter(files);
     const { createLeRobotImporter } = await import("./lerobot-dialog.js");
     datasetImporter ??= createLeRobotImporter({
       load: async (selection) => {

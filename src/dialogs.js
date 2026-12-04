@@ -283,7 +283,7 @@ export function createImporter({ apply, discard, load, openLeRobot }) {
       side = s;
       buttons();
     };
-  dialog.addEventListener("close", () => {
+  function clearSelection() {
     operation++;
     busy = false;
     files = [];
@@ -292,6 +292,10 @@ export function createImporter({ apply, discard, load, openLeRobot }) {
     headers = [];
     renderMapping();
     version++;
+  }
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    clearSelection();
     buttons();
   });
   $("use-run").onclick = async () => {
@@ -318,8 +322,8 @@ export function createImporter({ apply, discard, load, openLeRobot }) {
     }
   };
   return (target) => {
+    clearSelection();
     side = target;
-    files = [];
     $("run-name").value = "";
     list();
     dialog.showModal();

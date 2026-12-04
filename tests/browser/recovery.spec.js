@@ -38,6 +38,31 @@ test("workbench links preserve local recordings and notes, and cancelling the de
   await expect(page.locator("#metric-peak")).toHaveText("65.08mm");
 });
 
+test("a queued close preserves the file dropped into a reopened importer", async ({
+  page,
+}) => {
+  await page.goto("./en/");
+  await expect(page.locator("#open-export")).toBeEnabled();
+  await page.locator("#replace-a").click();
+  await page.evaluate(async () => {
+    const dialog = document.getElementById("import-dialog");
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("close", resolve, { once: true }),
+    );
+    dialog.querySelector(".dismiss").click();
+    document.getElementById("replace-a").click();
+    const files = new DataTransfer();
+    files.items.add(new File(["t_s,right_jaw\n0,0\n1,1"], "second-run.csv"));
+    document.getElementById("drop").dispatchEvent(
+      new DragEvent("drop", { dataTransfer: files, bubbles: true }),
+    );
+    await closed;
+  });
+  await expect(page.locator("#files")).toContainText("second-run.csv");
+  await page.locator("#use-run").click();
+  await expect(page.locator("#name-a")).toHaveText("second-run");
+});
+
 test("importing while the startup demo is loading leaves the other slot visibly empty", async ({
   page,
 }) => {

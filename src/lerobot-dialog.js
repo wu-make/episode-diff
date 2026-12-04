@@ -24,6 +24,7 @@ export function createLeRobotImporter({ load, apply, discard }) {
     busy = false,
     hint = "";
   const error = $("lr-dialog-error");
+  const isCurrent = (turn) => turn === revision && dialog.open;
   const ids = ["lr-pick", "lr-task", "lr-a", "lr-b", "lr-field", "lr-camera"];
   function status() {
     for (const id of ids) $(id).disabled = busy;
@@ -125,7 +126,7 @@ export function createLeRobotImporter({ load, apply, discard }) {
     status();
     try {
       const next = await request("dataset-open", { entries });
-      if (turn !== revision) {
+      if (!isCurrent(turn)) {
         release(next.id);
         return;
       }
@@ -143,9 +144,9 @@ export function createLeRobotImporter({ load, apply, discard }) {
       $("lr-fields").hidden = false;
       episodes(true, true);
     } catch (e) {
-      if (turn === revision) error.textContent = message(e);
+      if (isCurrent(turn)) error.textContent = message(e);
     } finally {
-      if (turn === revision) {
+      if (isCurrent(turn)) {
         busy = false;
         status();
       }
@@ -174,7 +175,7 @@ export function createLeRobotImporter({ load, apply, discard }) {
         prepared.push(
           await load({ ...selection, episode: Number($(id).value) }),
         );
-        if (turn !== revision) return;
+        if (!isCurrent(turn)) return;
       }
       if (
         !prepared[0].channels.some((k) => prepared[1].channels.includes(k)) &&
@@ -190,24 +191,30 @@ export function createLeRobotImporter({ load, apply, discard }) {
       prepared.length = 0;
       dialog.close();
     } catch (e) {
-      if (turn === revision) error.textContent = message(e);
+      if (isCurrent(turn)) error.textContent = message(e);
     } finally {
       for (const run of prepared) discard(run);
-      if (turn === revision) {
+      if (isCurrent(turn)) {
         busy = false;
         status();
       }
     }
   };
   dialog.addEventListener("close", () => {
+    // The browser may deliver a previous close after another import has opened.
+    if (dialog.open) return;
     revision++;
     busy = false;
     status();
   });
   return (files) => {
-    error.textContent = "";
-    status();
-    dialog.showModal();
+    if (!dialog.open) {
+      revision++;
+      busy = false;
+      error.textContent = "";
+      status();
+      dialog.showModal();
+    }
     if (files) selectFolder(files);
   };
 }
